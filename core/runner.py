@@ -8,7 +8,7 @@ from . import matcher, report, revision
 from .extract import analyze_calc, analyze_drawing
 from .readers import read_any
 
-VERSION = '1.1.0'
+VERSION = '1.2.0'
 
 
 class Result:

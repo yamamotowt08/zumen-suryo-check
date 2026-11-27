@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>図面・数量計算書 整合チェック</title>
+<meta name="description" content="図面（PDF）と数量計算書（Excel・PDF）の数量・寸法をブラウザ上で照合し、改訂前後の差分から計算書の要修正箇所を洗い出すツール。ファイルは外部に送信しません。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDGothic&family=BIZ+UDPGothic:wght@400;700&display=swap">
+<style>
+/*@@CSS@@*/
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="tb">
+    <div class="tb-name">
+      <span class="eyebrow">照査補助ツール</span>
+      <h1>図面・数量計算書 整合チェック</h1>
+    </div>
+    <dl class="tb-meta">
+      <div><dt>版</dt><dd>ブラウザ版 v/*@@VERSION@@*/</dd></div>
+      <div><dt>処理</dt><dd>このPCの中だけ</dd></div>
+      <div><dt>対応</dt><dd>PDF・Excel・CSV</dd></div>
+    </dl>
+  </header>
+
+  <p class="banner" id="banner" hidden>サンプル（擁壁工の改訂例）で照合した結果を表示しています。自分の図面と計算書を各欄に入れると、サンプルは外れます。ファイルはこのPCの中で処理され、どこにも送信されません。</p>
+
+  <section class="trays" id="trays" aria-label="照合するファイル"></section>
+
+  <div class="runbar">
+    <button class="btn primary" id="run" disabled>チェック実行</button>
+    <button class="btn" id="sample">サンプルで試す</button>
+    <span class="status" id="status" role="status" aria-live="polite">準備中…</span>
+    <details>
+      <summary>詳細設定</summary>
+      <div class="opts">
+        <label><input type="checkbox" id="opt-round" checked> 丸め一致を許容する（例：0.33 ⇔ 333）</label>
+        <label><input type="checkbox" id="opt-cm"> 図面の単位なし数値を cm としても照合する</label>
+        <label><input type="checkbox" id="opt-hidden"> Excel の非表示シートも対象にする</label>
+        <label>寸法照合から除外する値 <input type="text" id="opt-exclude" value="3.14, 3.1416, 3.14159" aria-label="除外する値（カンマ区切り）"></label>
+      </div>
+    </details>
+  </div>
+
+  <ol class="log" id="log" hidden aria-label="実行ログ"></ol>
+
+  <section class="results" id="results" hidden aria-label="照合結果">
+    <div class="tiles" id="tiles"></div>
+    <div class="downloads" id="downloads"></div>
+    <div>
+      <div class="tabs" id="tabs" role="tablist"></div>
+      <div class="panel" id="panel" role="tabpanel"></div>
+    </div>
+  </section>
+
+  <footer>
+    <span>照合結果は確認作業の補助です。最終判断は必ず図面・計算書を見て行ってください。DocuWorks 文書は exe 版で読めます。</span>
+    <span><a href="https://github.com/yamamotowt08/zumen-suryo-check" target="_blank" rel="noopener">github.com/yamamotowt08/zumen-suryo-check</a>（MIT License）</span>
+  </footer>
+</div>
+<div class="tip" id="tip" hidden></div>
+<!--@@VENDOR@@-->
+<script>
+/*@@DATA@@*/
+</script>
+<script>
+/*@@APP@@*/
+</script>
+</body>
+</html>

@@ -7,3 +7,6 @@ dist/
 # 実行結果（samples/出力例 は残す）
 照合結果_*/
 !samples/出力例/照合結果_*/
+# ブラウザ版のビルドで取得するライブラリ（web/build.py が自動で取得）
+web/vendor/
+.claude/

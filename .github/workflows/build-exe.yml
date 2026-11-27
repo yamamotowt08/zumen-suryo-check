@@ -70,17 +70,25 @@ jobs:
     if: always() && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
           path: out
           merge-multiple: true
 
+      - name: ブラウザ版を添付
+        run: cp docs/index.html out/ZumenSuryoCheck.html
+
       - uses: softprops/action-gh-release@v2
         with:
-          files: out/*.exe
+          files: |
+            out/*.exe
+            out/*.html
           body: |
             ## ダウンロード
-            - **ZumenSuryoCheck.exe** … 通常はこちら（64bit）
+            - **ブラウザ版**：https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/ を開くだけで使えます。`ZumenSuryoCheck.html` を保存すればオフラインでも使えます（ダブルクリックで開く）
+            - **ZumenSuryoCheck.exe** … Windows 用（64bit）。DocuWorks 文書を読むときはこちら
             - **ZumenSuryoCheck_32bit.exe** … DocuWorks 文書で「xdwapi.dll を読み込めません」と出る場合はこちら
 
             インストール不要です。ダウンロードしてダブルクリックで起動します。

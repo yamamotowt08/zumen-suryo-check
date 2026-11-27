@@ -2,9 +2,17 @@
 
 [![build-exe](https://github.com/yamamotowt08/zumen-suryo-check/actions/workflows/build-exe.yml/badge.svg)](https://github.com/yamamotowt08/zumen-suryo-check/actions/workflows/build-exe.yml)
 
-## ダウンロード
+## 使い始める
 
-**[Releases](https://github.com/yamamotowt08/zumen-suryo-check/releases/latest) から `ZumenSuryoCheck.exe` をダウンロード**してダブルクリックするだけで使えます（インストール不要・Windows）。
+| 版 | 使い方 | 向いている場面 |
+|---|---|---|
+| **ブラウザ版** | **https://yamamotowt08.github.io/zumen-suryo-check/ を開くだけ**。ファイルを入れるとブラウザの中で照合し、結果を保存できます。ファイルはどこにも送信されません | exe を実行できないPC、Mac、まず試したいとき |
+| ブラウザ版（オフライン） | [Releases](https://github.com/yamamotowt08/zumen-suryo-check/releases/latest) の `ZumenSuryoCheck.html` を保存してダブルクリック | インターネットにつながらないPC |
+| exe 版 | [Releases](https://github.com/yamamotowt08/zumen-suryo-check/releases/latest) の `ZumenSuryoCheck.exe` をダブルクリック（Windows・インストール不要） | **DocuWorks 文書**を読むとき |
+
+ブラウザ版は開くとサンプル（擁壁工の改訂例）の照合結果が表示されます。**図面ビュー**では図面の上に照合結果の色枠が重なり、枠にカーソルを合わせると計算書のどこと照合したかが出ます。表の行をクリックすると図面上の位置に移動します。
+
+### exe 版について
 
 - 初回起動時に「Windows によって PC が保護されました」と出た場合は「詳細情報」→「実行」を押してください（署名の無い exe のため表示されます）。
 - DocuWorks 文書で「xdwapi.dll を読み込めません」と出る場合は `ZumenSuryoCheck_32bit.exe` を使ってください。
@@ -96,7 +104,11 @@
 
 ```
 zumen_check/
-├─ app.py              画面（GUI）
+├─ app.py              exe 版の画面（GUI）
+├─ docs/index.html     ブラウザ版（web/build.py で作成。GitHub Pages で公開）
+├─ web/
+│  ├─ src/             ブラウザ版のソース（照合ロジックは core/ を JavaScript に移植したもの）
+│  └─ build.py         ライブラリ・CMap・サンプルを埋め込んで HTML 1ファイルにまとめる
 ├─ cli.py              コマンドライン版
 ├─ build_exe.bat       exe 作成（Windows）
 ├─ requirements.txt
@@ -126,7 +138,10 @@ python cli.py --help
 ```
 python samples/make_samples.py   # サンプル作成
 python tests/test_samples.py     # 判定が期待どおりか確認
+python web/build.py              # ブラウザ版 docs/index.html を作成
 ```
+
+ブラウザ版の判定が Python 版と同じかは `tests/web_parity.js` で確認できます（手順はファイル冒頭）。
 
 ## ライセンス
 

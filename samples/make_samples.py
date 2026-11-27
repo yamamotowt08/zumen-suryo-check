@@ -8,19 +8,29 @@
   - 水抜きパイプ：計算書に計上漏れ
 """
 import os
+import re
 import pymupdf
 import openpyxl
 from openpyxl.styles import Border, Side, Font
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-_CANDIDATES = ['/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc',
-               r'C:\Windows\Fonts\msgothic.ttc', r'C:\Windows\Fonts\YuGothM.ttc']
-FONTFILE = next((p for p in _CANDIDATES if os.path.exists(p)), None)
-_FONT = pymupdf.Font(fontfile=FONTFILE) if FONTFILE else pymupdf.Font('japan')
+# 文字は「英数字＝Helvetica」「日本語＝埋め込まない日本語ゴシック」で書く。
+# フォントを埋め込まないので PDF が小さく、CAD が MS ゴシック等を参照するだけの PDF と同じ形になる。
+_LATIN = pymupdf.Font('helv')
+_CJK = pymupdf.Font('japan')
+
+
+def _runs(s):
+    """英数字（ASCII）とそれ以外の連続部分に分ける"""
+    return [m.group(0) for m in re.finditer(r'[\x20-\x7e]+|[^\x20-\x7e]+', s)]
 
 
 def tlen(s, size):
-    return _FONT.text_length(s, fontsize=size)
+    return sum((_LATIN if r.isascii() else _CJK).text_length(r, fontsize=size) for r in _runs(s))
+
+
+def save_pdf(doc, path):
+    doc.save(path, garbage=4, deflate=True)
 
 
 def txt(page, x, y, s, size=9, rotate=0, align='left', width=0):
@@ -28,10 +38,13 @@ def txt(page, x, y, s, size=9, rotate=0, align='left', width=0):
         x = x + width - tlen(s, size)
     elif align == 'center':
         x = x + (width - tlen(s, size)) / 2
-    if FONTFILE:
-        page.insert_text((x, y), s, fontname='jp', fontfile=FONTFILE, fontsize=size, rotate=rotate)
-    else:
-        page.insert_text((x, y), s, fontname='japan', fontsize=size, rotate=rotate)
+    if rotate:
+        page.insert_text((x, y), s, fontname='helv' if s.isascii() else 'japan', fontsize=size, rotate=rotate)
+        return
+    for r in _runs(s):
+        latin = r.isascii()
+        page.insert_text((x, y), r, fontname='helv' if latin else 'japan', fontsize=size)
+        x += (_LATIN if latin else _CJK).text_length(r, fontsize=size)
 
 
 def hdim(page, x0, x1, y, label, size=8):
@@ -153,9 +166,9 @@ def make_drawing(path, rev=0):
         out = pymupdf.open()
         p2 = out.new_page(width=1190, height=842)
         p2.show_pdf_page(page.rect + (12, 8, 12, 8), doc, 0)
-        out.save(path)
+        save_pdf(out, path)
     else:
-        doc.save(path)
+        save_pdf(doc, path)
 
 
 def _border(ws, rng):
@@ -253,7 +266,7 @@ def make_calc_pdf(path):
                     txt(page, x - 20, y, v, 9.5, align='right', width=50)
                 else:
                     txt(page, x, y, v, 9.5)
-    doc.save(path)
+    save_pdf(doc, path)
 
 
 if __name__ == '__main__':
