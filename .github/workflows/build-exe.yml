@@ -1,0 +1,89 @@
+# Windows 用 exe の自動作成
+#  - main への push：テスト＋exe 作成（Actions の Artifacts からダウンロード可）
+#  - v で始まるタグの push：上記に加えて Releases に exe を公開
+name: build-exe
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, x86]          # x86 = DocuWorks が 32bit 版の環境向け
+    env:
+      PYTHONUTF8: '1'
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: ${{ matrix.arch }}
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller
+
+      - name: Test
+        run: python tests/test_samples.py
+
+      - name: GUI smoke test
+        run: python -c "import app; root = app.TkinterDnD.Tk() if app.HAS_DND else app.tk.Tk(); a = app.App(root); a.drawings.add(['samples/サンプル図面_擁壁工一般図.pdf']); a.calcs.add(['samples/サンプル数量計算書.xlsx']); root.update(); print('GUI OK / DnD:', app.HAS_DND, '/ files:', a.drawings.paths, a.calcs.paths); root.destroy()"
+
+      - name: Build exe
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name ZumenSuryoCheck --collect-all tkinterdnd2 app.py
+
+      - name: Exe smoke test（起動して落ちないこと）
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath dist\ZumenSuryoCheck.exe -PassThru
+          Start-Sleep -Seconds 25
+          if ($p.HasExited) { Write-Error "exe exited early (code $($p.ExitCode))"; exit 1 }
+          Stop-Process -Id $p.Id -Force
+          Write-Host "exe is running OK"
+
+      - name: Collect
+        shell: pwsh
+        run: |
+          $suffix = if ('${{ matrix.arch }}' -eq 'x86') { '_32bit' } else { '' }
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item dist\ZumenSuryoCheck.exe "out\ZumenSuryoCheck$suffix.exe"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZumenSuryoCheck-${{ matrix.arch }}
+          path: out/*.exe
+
+  release:
+    needs: build
+    if: always() && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: out/*.exe
+          body: |
+            ## ダウンロード
+            - **ZumenSuryoCheck.exe** … 通常はこちら（64bit）
+            - **ZumenSuryoCheck_32bit.exe** … DocuWorks 文書で「xdwapi.dll を読み込めません」と出る場合はこちら
+
+            インストール不要です。ダウンロードしてダブルクリックで起動します。
+            初回起動時に「Windows によって PC が保護されました」と表示された場合は、「詳細情報」→「実行」を押してください（署名の無い exe のため表示されます）。
+
+            使い方は [README](https://github.com/${{ github.repository }}#readme) を参照してください。

@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.venv*/
+build/
+dist/
+*.spec
+# 実行結果（samples/出力例 は残す）
+照合結果_*/
+!samples/出力例/照合結果_*/
