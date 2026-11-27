@@ -192,27 +192,27 @@ function tableDefs() {
     qty: { rows: R.qtyResults.map(m => Object.assign({ go: m.d.loc }, m)), note: '行をクリックすると図面上の位置を表示します',
       cols: [['判定', r => chip(r.status)], ['図面の名称', r => r.d.name, 'long'], ['単位', r => r.d.unit], ['図面数量', r => r.d.qtyRaw, 'num'],
         ['計算書の名称', r => r.c ? r.c.name : '', 'long'], ['計算書数量', r => r.c ? fmtNum(r.c.qty, r.c.decimals) : '', 'num'],
-        ['差', r => (r.c && r.status !== Q_OK) ? fmtNum(r.diff) : '', 'num'], ['計算書の位置', r => L(r.c && r.c.loc)], ['図面の位置', r => L(r.d.loc)], ['備考', r => r.note]] },
+        ['差', r => (r.c && r.status !== Q_OK) ? fmtNum(r.diff) : '', 'num'], ['計算書の位置', r => L(r.c && r.c.loc), 'pos'], ['図面の位置', r => L(r.d.loc), 'pos'], ['備考', r => r.note]] },
     dim: { rows: R.dimResults.map(m => Object.assign({ go: m.hits[0] ? m.hits[0].tok.loc : m.dim.loc }, m)), note: '計算式に使われている寸法を図面から探した結果です',
       cols: [['判定', r => chip(r.status)], ['名称（行）', r => r.dim.rowName, 'long'], ['計算式', r => r.dim.formula, 'long'], ['寸法値', r => r.dim.raw, 'num'],
         ['図面の該当', r => r.nHits, 'num'], ['図面の該当箇所', r => r.hits.slice(0, 3).map(x => `${x.tok.loc.where()}「${x.tok.context}」`).join(' / '), 'long'],
-        ['計算書の位置', r => L(r.dim.loc)], ['備考', r => r.note]] },
+        ['計算書の位置', r => L(r.dim.loc), 'pos'], ['備考', r => r.note]] },
     check: { rows: R.checks.map(c => Object.assign({ status: checkStatus(c), go: c.loc }, c)), note: '計算式を計算し直して数量欄と比べた結果です',
       cols: [['判定', r => chip(r.status)], ['名称（行）', r => r.rowName, 'long'], ['計算式', r => r.formula, 'long'], ['計算式の値', r => fmtNum(r.calcValue), 'num'],
-        ['記載数量', r => fmtNum(r.stated, r.statedDecimals), 'num'], ['差', r => (r.calcValue !== null && r.stated !== null) ? fmtNum(r.stated - r.calcValue) : '', 'num'], ['位置', r => L(r.loc)]] },
+        ['記載数量', r => fmtNum(r.stated, r.statedDecimals), 'num'], ['差', r => (r.calcValue !== null && r.stated !== null) ? fmtNum(r.stated - r.calcValue) : '', 'num'], ['位置', r => L(r.loc), 'pos']] },
     files: { filterable: false, rows: R.files.map(f => Object.assign({ status: '' }, f)),
       cols: [['区分', r => r.role], ['ファイル', r => r.file, 'long'], ['数量行', r => r.qtyRows, 'num'], ['寸法値／数値', r => r.numbers, 'num'], ['表', r => r.tables, 'num'], ['警告・注記', r => r.messages.join(' ／ '), 'long']] },
   };
   if (R.rev) {
     d.rev = { rows: R.rev.changes.map(c => Object.assign({ go: (c.new || c.old).loc }, c)), note: '改訂前と新図面で変わった数値です',
       cols: [['判定', r => chip(r.status)], ['種類', r => r.kind], ['改訂前', r => r.old ? r.old.raw : '', 'num'], ['新図面', r => r.new ? r.new.raw : '', 'num'],
-        ['改訂前の文字列', r => r.old ? r.old.context : ''], ['新図面の文字列', r => r.new ? r.new.context : ''], ['計算書で旧値を使用', r => dimsLabel(r.calcOld), 'long'], ['位置', r => tokWhere(r.new || r.old)]] };
+        ['改訂前の文字列', r => r.old ? r.old.context : ''], ['新図面の文字列', r => r.new ? r.new.context : ''], ['計算書で旧値を使用', r => dimsLabel(r.calcOld), 'long'], ['位置', r => tokWhere(r.new || r.old), 'pos']] };
     d.impact = { rows: R.rev.impacts.map(im => Object.assign({ go: (im.change.new || im.change.old).loc }, im)), note: '改訂前の値のまま残っている計算書の箇所です。修正候補は新図面の値を計算書の単位に換算したものです',
-      cols: [['判定', r => chip(r.status)], ['計算書の位置', r => L(r.dim.loc)], ['名称（行）', r => r.dim.rowName, 'long'], ['計算式', r => r.dim.formula, 'long'],
+      cols: [['判定', r => chip(r.status)], ['計算書の位置', r => L(r.dim.loc), 'pos'], ['名称（行）', r => r.dim.rowName, 'long'], ['計算式', r => r.dim.formula, 'long'],
         ['現在の値', r => r.dim.raw, 'num'], ['図面の変更', r => `${changeLabel(r.change)}（${r.change.kind}）`], ['修正候補', r => r.suggestion ? h('b', {}, r.suggestion) : '', 'num']] };
     d.tchg = { rows: R.rev.tableChanges.map(t => Object.assign({ go: (t.new || t.old).loc }, t)), note: '図面の数量表で変わった行と、計算書への反映状況です',
       cols: [['判定', r => chip(r.status)], ['種類', r => r.kind], ['名称', r => (r.new || r.old).name, 'long'], ['単位', r => (r.new || r.old).unit],
-        ['改訂前', r => r.old ? r.old.qtyRaw : '', 'num'], ['新図面', r => r.new ? r.new.qtyRaw : '', 'num'], ['計算書', r => r.calc ? fmtNum(r.calc.qty, r.calc.decimals) : '', 'num'], ['計算書の位置', r => L(r.calc && r.calc.loc)]] };
+        ['改訂前', r => r.old ? r.old.qtyRaw : '', 'num'], ['新図面', r => r.new ? r.new.qtyRaw : '', 'num'], ['計算書', r => r.calc ? fmtNum(r.calc.qty, r.calc.decimals) : '', 'num'], ['計算書の位置', r => L(r.calc && r.calc.loc), 'pos']] };
   }
   return d;
 }

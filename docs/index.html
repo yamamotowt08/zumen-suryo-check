@@ -88,7 +88,8 @@ button, input, select { font: inherit; color: inherit; }
 .tb-name { padding: 14px 18px; border-right: 1px solid var(--ink); min-width: 0; }
 .tb-name .eyebrow { font-size: 11px; letter-spacing: .14em; color: var(--ink-2); }
 .tb-name h1 { font-size: clamp(20px, 3vw, 28px); font-weight: 700; letter-spacing: .02em; }
-.tb-meta { display: grid; grid-template-columns: repeat(3, auto); margin: 0; }
+.tb-meta { display: grid; grid-template-columns: repeat(4, auto); margin: 0; }
+.tb-meta a { color: var(--accent); }
 .tb-meta > div { padding: 8px 14px; border-left: 1px solid var(--line-strong); display: grid; align-content: center; }
 .tb-meta > div:first-child { border-left: 0; }
 .tb-meta dt { font-size: 11px; color: var(--ink-2); letter-spacing: .08em; }
@@ -96,7 +97,9 @@ button, input, select { font: inherit; color: inherit; }
 @media (max-width: 820px) {
   .tb { grid-template-columns: 1fr; }
   .tb-name { border-right: 0; border-bottom: 1px solid var(--ink); }
-  .tb-meta { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tb-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tb-meta > div:nth-child(3) { border-left: 0; }
+  .tb-meta > div:nth-child(n+3) { border-top: 1px solid var(--line-strong); }
   .tb-meta dd { white-space: normal; font-size: 13px; }
 }
 
@@ -164,7 +167,7 @@ button, input, select { font: inherit; color: inherit; }
 
 /* ---- 結果 */
 .results { display: grid; gap: 14px; }
-.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
 .tile {
   background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--t, var(--muted));
   border-radius: var(--r); padding: 10px 12px; display: grid; gap: 2px; text-align: left; cursor: pointer;
@@ -195,6 +198,7 @@ th, td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: lef
 th { position: sticky; top: 0; background: var(--surface-2); z-index: 1; font-weight: 700; white-space: nowrap; border-bottom: 1px solid var(--line-strong); }
 td.num { text-align: right; white-space: nowrap; }
 td.long { min-width: 14em; }
+td.pos { white-space: nowrap; color: var(--ink-2); font-size: 12px; }
 tr.go { cursor: pointer; }
 tr.go:hover td { background: var(--accent-soft); }
 .chip { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: 700; white-space: nowrap; background: var(--tb); color: var(--tf); }
@@ -249,6 +253,7 @@ footer a { color: var(--accent); }
       <div><dt>版</dt><dd>ブラウザ版 v1.2.0</dd></div>
       <div><dt>処理</dt><dd>このPCの中だけ</dd></div>
       <div><dt>対応</dt><dd>PDF・Excel・CSV</dd></div>
+      <div><dt>説明</dt><dd><a href="https://yamamotowt08.github.io/zumen-suryo-check/guide.html" target="_blank" rel="noopener">使い方を見る</a></dd></div>
     </dl>
   </header>
 
@@ -2655,27 +2660,27 @@ function tableDefs() {
     qty: { rows: R.qtyResults.map(m => Object.assign({ go: m.d.loc }, m)), note: '行をクリックすると図面上の位置を表示します',
       cols: [['判定', r => chip(r.status)], ['図面の名称', r => r.d.name, 'long'], ['単位', r => r.d.unit], ['図面数量', r => r.d.qtyRaw, 'num'],
         ['計算書の名称', r => r.c ? r.c.name : '', 'long'], ['計算書数量', r => r.c ? fmtNum(r.c.qty, r.c.decimals) : '', 'num'],
-        ['差', r => (r.c && r.status !== Q_OK) ? fmtNum(r.diff) : '', 'num'], ['計算書の位置', r => L(r.c && r.c.loc)], ['図面の位置', r => L(r.d.loc)], ['備考', r => r.note]] },
+        ['差', r => (r.c && r.status !== Q_OK) ? fmtNum(r.diff) : '', 'num'], ['計算書の位置', r => L(r.c && r.c.loc), 'pos'], ['図面の位置', r => L(r.d.loc), 'pos'], ['備考', r => r.note]] },
     dim: { rows: R.dimResults.map(m => Object.assign({ go: m.hits[0] ? m.hits[0].tok.loc : m.dim.loc }, m)), note: '計算式に使われている寸法を図面から探した結果です',
       cols: [['判定', r => chip(r.status)], ['名称（行）', r => r.dim.rowName, 'long'], ['計算式', r => r.dim.formula, 'long'], ['寸法値', r => r.dim.raw, 'num'],
         ['図面の該当', r => r.nHits, 'num'], ['図面の該当箇所', r => r.hits.slice(0, 3).map(x => `${x.tok.loc.where()}「${x.tok.context}」`).join(' / '), 'long'],
-        ['計算書の位置', r => L(r.dim.loc)], ['備考', r => r.note]] },
+        ['計算書の位置', r => L(r.dim.loc), 'pos'], ['備考', r => r.note]] },
     check: { rows: R.checks.map(c => Object.assign({ status: checkStatus(c), go: c.loc }, c)), note: '計算式を計算し直して数量欄と比べた結果です',
       cols: [['判定', r => chip(r.status)], ['名称（行）', r => r.rowName, 'long'], ['計算式', r => r.formula, 'long'], ['計算式の値', r => fmtNum(r.calcValue), 'num'],
-        ['記載数量', r => fmtNum(r.stated, r.statedDecimals), 'num'], ['差', r => (r.calcValue !== null && r.stated !== null) ? fmtNum(r.stated - r.calcValue) : '', 'num'], ['位置', r => L(r.loc)]] },
+        ['記載数量', r => fmtNum(r.stated, r.statedDecimals), 'num'], ['差', r => (r.calcValue !== null && r.stated !== null) ? fmtNum(r.stated - r.calcValue) : '', 'num'], ['位置', r => L(r.loc), 'pos']] },
     files: { filterable: false, rows: R.files.map(f => Object.assign({ status: '' }, f)),
       cols: [['区分', r => r.role], ['ファイル', r => r.file, 'long'], ['数量行', r => r.qtyRows, 'num'], ['寸法値／数値', r => r.numbers, 'num'], ['表', r => r.tables, 'num'], ['警告・注記', r => r.messages.join(' ／ '), 'long']] },
   };
   if (R.rev) {
     d.rev = { rows: R.rev.changes.map(c => Object.assign({ go: (c.new || c.old).loc }, c)), note: '改訂前と新図面で変わった数値です',
       cols: [['判定', r => chip(r.status)], ['種類', r => r.kind], ['改訂前', r => r.old ? r.old.raw : '', 'num'], ['新図面', r => r.new ? r.new.raw : '', 'num'],
-        ['改訂前の文字列', r => r.old ? r.old.context : ''], ['新図面の文字列', r => r.new ? r.new.context : ''], ['計算書で旧値を使用', r => dimsLabel(r.calcOld), 'long'], ['位置', r => tokWhere(r.new || r.old)]] };
+        ['改訂前の文字列', r => r.old ? r.old.context : ''], ['新図面の文字列', r => r.new ? r.new.context : ''], ['計算書で旧値を使用', r => dimsLabel(r.calcOld), 'long'], ['位置', r => tokWhere(r.new || r.old), 'pos']] };
     d.impact = { rows: R.rev.impacts.map(im => Object.assign({ go: (im.change.new || im.change.old).loc }, im)), note: '改訂前の値のまま残っている計算書の箇所です。修正候補は新図面の値を計算書の単位に換算したものです',
-      cols: [['判定', r => chip(r.status)], ['計算書の位置', r => L(r.dim.loc)], ['名称（行）', r => r.dim.rowName, 'long'], ['計算式', r => r.dim.formula, 'long'],
+      cols: [['判定', r => chip(r.status)], ['計算書の位置', r => L(r.dim.loc), 'pos'], ['名称（行）', r => r.dim.rowName, 'long'], ['計算式', r => r.dim.formula, 'long'],
         ['現在の値', r => r.dim.raw, 'num'], ['図面の変更', r => `${changeLabel(r.change)}（${r.change.kind}）`], ['修正候補', r => r.suggestion ? h('b', {}, r.suggestion) : '', 'num']] };
     d.tchg = { rows: R.rev.tableChanges.map(t => Object.assign({ go: (t.new || t.old).loc }, t)), note: '図面の数量表で変わった行と、計算書への反映状況です',
       cols: [['判定', r => chip(r.status)], ['種類', r => r.kind], ['名称', r => (r.new || r.old).name, 'long'], ['単位', r => (r.new || r.old).unit],
-        ['改訂前', r => r.old ? r.old.qtyRaw : '', 'num'], ['新図面', r => r.new ? r.new.qtyRaw : '', 'num'], ['計算書', r => r.calc ? fmtNum(r.calc.qty, r.calc.decimals) : '', 'num'], ['計算書の位置', r => L(r.calc && r.calc.loc)]] };
+        ['改訂前', r => r.old ? r.old.qtyRaw : '', 'num'], ['新図面', r => r.new ? r.new.qtyRaw : '', 'num'], ['計算書', r => r.calc ? fmtNum(r.calc.qty, r.calc.decimals) : '', 'num'], ['計算書の位置', r => L(r.calc && r.calc.loc), 'pos']] };
   }
   return d;
 }

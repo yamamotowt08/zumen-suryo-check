@@ -104,6 +104,23 @@ def main():
     with open(OUT, 'w', encoding='utf-8', newline='\n') as f:
         f.write(html)
     print('wrote %s (%.1f MB, CMap %d 個)' % (os.path.relpath(OUT, ROOT), os.path.getsize(OUT) / 1e6, len(cmaps)))
+    build_guide(version)
+
+
+def build_guide(version):
+    """使い方ページ（docs/guide.html）。画面写真は埋め込んで1ファイルにする。"""
+    with open(os.path.join(SRC, 'guide.html'), encoding='utf-8') as f:
+        html = f.read().replace('@@VERSION@@', version)
+
+    def img(m):
+        path = os.path.join(HERE, 'guide', m.group(1) + '.jpg')
+        with open(path, 'rb') as f:
+            return 'data:image/jpeg;base64,' + base64.b64encode(f.read()).decode('ascii')
+    html = re.sub(r'@@IMG:([a-z_]+)@@', img, html)
+    out = os.path.join(ROOT, 'docs', 'guide.html')
+    with open(out, 'w', encoding='utf-8', newline='\n') as f:
+        f.write(html)
+    print('wrote %s (%.0f KB)' % (os.path.relpath(out, ROOT), os.path.getsize(out) / 1e3))
 
 
 if __name__ == '__main__':

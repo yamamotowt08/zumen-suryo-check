@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>整合チェックの使い方</title>
+<meta name="description" content="図面・数量計算書 整合チェックツールの使い方。準備するもの、操作の3ステップ、結果の見方、図面が改訂されたときの確認、困ったときの対処。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDGothic&family=BIZ+UDPGothic:wght@400;700&display=swap">
+<style>
+/* layout: 製図台 ― 表題欄ふうの見出し → 左に目次（広い画面のみ）・右に本文（読みやすい幅） */
+:root {
+  --bg: #edf1f4; --surface: #ffffff; --surface-2: #f5f7f9; --ink: #17212b; --ink-2: #4b5967;
+  --line: #d1d9e1; --line-strong: #9fb0c0; --grid: rgba(29, 78, 137, 0.07);
+  --accent: #1d4e89; --accent-ink: #ffffff; --accent-soft: #e2ebf6; --focus: #2f7de1;
+  --ok: #1d7a44; --ok-bg: #dcf1e4; --okish: #557f22; --okish-bg: #ebf4de; --warn: #8f5600; --warn-bg: #fff0c6;
+  --miss: #a9460c; --miss-bg: #fde2d1; --bad: #b0121e; --bad-bg: #fcdde1; --rev: #6a2d9f; --rev-bg: #eee2f9;
+  --muted: #5c6874; --muted-bg: #e9edf1;
+  --mk-ok: #00a03a; --mk-okish: #5fb336; --mk-warn: #f29a00; --mk-miss: #f25a00; --mk-bad: #e60000; --mk-rev: #9433c7;
+  --font-ui: "BIZ UDPGothic", "Yu Gothic UI", "Meiryo", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+  --font-data: "BIZ UDGothic", "MS Gothic", "Osaka-Mono", "Noto Sans Mono CJK JP", ui-monospace, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #10161c; --surface: #172029; --surface-2: #1c2731; --ink: #e2e9f0; --ink-2: #9db0c2;
+    --line: #2b3946; --line-strong: #4a5d70; --grid: rgba(127, 176, 239, 0.06);
+    --accent: #7fb0ef; --accent-ink: #0c1621; --accent-soft: #1e3550; --focus: #8cc0ff;
+    --ok: #5fd291; --ok-bg: rgba(53, 170, 100, 0.18); --okish: #a5d66c; --okish-bg: rgba(130, 190, 70, 0.16);
+    --warn: #f3c25a; --warn-bg: rgba(240, 180, 40, 0.16); --miss: #ff9d63; --miss-bg: rgba(255, 120, 40, 0.16);
+    --bad: #ff7b86; --bad-bg: rgba(255, 70, 90, 0.16); --rev: #cf9cff; --rev-bg: rgba(170, 100, 240, 0.18);
+    --muted: #9aa8b5; --muted-bg: rgba(150, 170, 190, 0.12);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #10161c; --surface: #172029; --surface-2: #1c2731; --ink: #e2e9f0; --ink-2: #9db0c2;
+  --line: #2b3946; --line-strong: #4a5d70; --grid: rgba(127, 176, 239, 0.06);
+  --accent: #7fb0ef; --accent-ink: #0c1621; --accent-soft: #1e3550; --focus: #8cc0ff;
+  --ok: #5fd291; --ok-bg: rgba(53, 170, 100, 0.18); --okish: #a5d66c; --okish-bg: rgba(130, 190, 70, 0.16);
+  --warn: #f3c25a; --warn-bg: rgba(240, 180, 40, 0.16); --miss: #ff9d63; --miss-bg: rgba(255, 120, 40, 0.16);
+  --bad: #ff7b86; --bad-bg: rgba(255, 70, 90, 0.16); --rev: #cf9cff; --rev-bg: rgba(170, 100, 240, 0.18);
+  --muted: #9aa8b5; --muted-bg: rgba(150, 170, 190, 0.12);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  margin: 0; background-color: var(--bg); color: var(--ink);
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+  font: 15px/1.8 var(--font-ui);
+  padding-inline: 16px; padding-block: 20px 56px;
+}
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+h1, h2, h3 { text-wrap: balance; line-height: 1.35; margin: 0; }
+.page { max-width: 1120px; margin: 0 auto; display: grid; gap: 22px; }
+
+/* 表題欄 */
+.tb { display: grid; grid-template-columns: minmax(0, 1fr) auto; border: 2px solid var(--ink); background: var(--surface); }
+.tb-name { padding: 14px 18px; border-right: 1px solid var(--ink); min-width: 0; }
+.tb-name .eyebrow { font-size: 11px; letter-spacing: .14em; color: var(--ink-2); }
+.tb-name h1 { font-size: clamp(22px, 3.4vw, 30px); letter-spacing: .02em; }
+.tb-meta { display: grid; grid-template-columns: repeat(3, auto); margin: 0; }
+.tb-meta > div { padding: 8px 14px; border-left: 1px solid var(--line-strong); display: grid; align-content: center; }
+.tb-meta > div:first-child { border-left: 0; }
+.tb-meta dt { font-size: 11px; color: var(--ink-2); letter-spacing: .08em; }
+.tb-meta dd { margin: 0; font-weight: 700; white-space: nowrap; }
+@media (max-width: 760px) {
+  .tb { grid-template-columns: 1fr; }
+  .tb-name { border-right: 0; border-bottom: 1px solid var(--ink); }
+  .tb-meta { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tb-meta dd { white-space: normal; font-size: 13px; }
+}
+
+.layout { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 28px; align-items: start; }
+@media (max-width: 960px) { .layout { grid-template-columns: 1fr; } }
+nav.toc {
+  position: sticky; top: calc(env(safe-area-inset-top, 0px) + 16px);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; font-size: 13.5px;
+}
+nav.toc b { display: block; font-size: 11px; letter-spacing: .14em; color: var(--ink-2); margin-bottom: 4px; }
+nav.toc ol { margin: 0; padding-left: 1.4em; display: grid; gap: 2px; }
+nav.toc a { text-decoration: none; color: var(--ink); }
+nav.toc a:hover { color: var(--accent); text-decoration: underline; }
+@media (max-width: 960px) { nav.toc { position: static; } }
+
+main { display: grid; gap: 20px; min-width: 0; }
+section.card { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 20px 24px; display: grid; gap: 12px; min-width: 0; }
+@media (max-width: 600px) { section.card { padding: 16px; } }
+section.card > * { max-width: 46em; }
+section.card > figure, section.card > .tablewrap, section.card > .steps { max-width: none; }
+h2 { font-size: 21px; display: flex; gap: 10px; align-items: baseline; }
+h2 .no { font: 700 13px var(--font-data); color: var(--accent-ink); background: var(--accent); border-radius: 3px; padding: 1px 7px; }
+h3 { font-size: 16.5px; margin-top: 8px; }
+p, ul, ol { margin: 0; }
+ul, ol { padding-left: 1.4em; display: grid; gap: 4px; }
+.lead { font-size: 16px; }
+.cta { display: flex; flex-wrap: wrap; gap: 10px; }
+.btn {
+  display: inline-flex; align-items: center; gap: 6px; padding: 8px 18px; border-radius: 5px; text-decoration: none;
+  border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font-weight: 700;
+}
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn:hover { filter: brightness(1.08); }
+kbd, .ui { font-family: var(--font-ui); font-size: .92em; border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 4px; padding: 0 6px; background: var(--surface-2); white-space: nowrap; }
+code, .num { font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+code { background: var(--surface-2); border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; font-size: .92em; }
+
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { border-bottom: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+th { background: var(--surface-2); font-weight: 700; white-space: nowrap; border-bottom: 1px solid var(--line-strong); }
+td:first-child { white-space: nowrap; }
+
+figure { margin: 0; display: grid; gap: 6px; }
+figure img { width: 100%; height: auto; border: 1px solid var(--line-strong); border-radius: 4px; display: block; background: #fff; }
+figcaption { font-size: 13px; color: var(--ink-2); }
+
+.steps { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; counter-reset: s; }
+@media (max-width: 760px) { .steps { grid-template-columns: 1fr; } }
+.steps li { border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 4px; padding: 10px 12px; background: var(--surface-2); display: grid; gap: 4px; align-content: start; counter-increment: s; }
+.steps li::before { content: "STEP " counter(s); font: 700 11px var(--font-data); letter-spacing: .12em; color: var(--accent); }
+.steps b { font-size: 15.5px; }
+.steps span { font-size: 13.5px; color: var(--ink-2); }
+
+.note { border-left: 4px solid var(--warn); background: var(--warn-bg); padding: 8px 12px; border-radius: 0 4px 4px 0; font-size: 14px; }
+.note.info { border-left-color: var(--accent); background: var(--accent-soft); }
+.chip { display: inline-block; padding: 0 9px; border-radius: 10px; font-size: 13px; font-weight: 700; white-space: nowrap; background: var(--tb); color: var(--tf); }
+.sw { display: inline-block; width: 26px; height: 15px; border: 2.5px solid var(--mk); vertical-align: -2px; margin-right: 6px; border-radius: 2px; background: #fff; }
+.sw.dash { border-style: dashed; }
+.tone-ok    { --tb: var(--ok-bg);    --tf: var(--ok);    --mk: var(--mk-ok); }
+.tone-okish { --tb: var(--okish-bg); --tf: var(--okish); --mk: var(--mk-okish); }
+.tone-warn  { --tb: var(--warn-bg);  --tf: var(--warn);  --mk: var(--mk-warn); }
+.tone-miss  { --tb: var(--miss-bg);  --tf: var(--miss);  --mk: var(--mk-miss); }
+.tone-bad   { --tb: var(--bad-bg);   --tf: var(--bad);   --mk: var(--mk-bad); }
+.tone-rev   { --tb: var(--rev-bg);   --tf: var(--rev);   --mk: var(--mk-rev); }
+.tone-muted { --tb: var(--muted-bg); --tf: var(--muted); }
+
+.example { display: grid; grid-template-columns: auto auto auto; gap: 4px 14px; align-items: center; justify-content: start;
+           font-size: 14px; background: var(--surface-2); border: 1px dashed var(--line-strong); border-radius: 4px; padding: 10px 14px; }
+.example .arrow { color: var(--ink-2); }
+@media (max-width: 600px) { .example { grid-template-columns: 1fr; } .example .arrow { display: none; } }
+
+details { border: 1px solid var(--line); border-radius: 4px; background: var(--surface-2); }
+details + details { margin-top: -4px; }
+summary { cursor: pointer; padding: 8px 12px; font-weight: 700; }
+details > div { padding: 0 14px 12px; display: grid; gap: 6px; font-size: 14.5px; }
+
+footer { font-size: 13px; color: var(--ink-2); display: grid; gap: 4px; }
+
+@media print {
+  body { background: #fff; color: #000; padding: 0; font-size: 11pt; }
+  nav.toc, .cta { display: none; }
+  .layout { grid-template-columns: 1fr; }
+  section.card { border: 0; padding: 0 0 8pt; break-inside: auto; }
+  section.card > h2 { break-after: avoid; }
+  figure { break-inside: avoid; }
+  details { border: 0; background: none; }
+  details > summary { list-style: none; }
+  a[href^="http"]::after { content: "（" attr(href) "）"; font-size: 9pt; color: #555; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="tb">
+    <div class="tb-name">
+      <span class="eyebrow">図面・数量計算書 整合チェック</span>
+      <h1>使い方</h1>
+    </div>
+    <dl class="tb-meta">
+      <div><dt>対象</dt><dd>v@@VERSION@@</dd></div>
+      <div><dt>所要</dt><dd>1回 数分</dd></div>
+      <div><dt>準備</dt><dd>インストール不要</dd></div>
+    </dl>
+  </header>
+
+  <div class="layout">
+    <nav class="toc" aria-label="目次">
+      <b>目次</b>
+      <ol>
+        <li><a href="#about">このツールでできること</a></li>
+        <li><a href="#editions">3つの版の使い分け</a></li>
+        <li><a href="#prepare">準備するもの</a></li>
+        <li><a href="#steps">使い方（3ステップ）</a></li>
+        <li><a href="#read">結果の見方</a></li>
+        <li><a href="#revision">図面が改訂されたとき</a></li>
+        <li><a href="#save">結果を保存する</a></li>
+        <li><a href="#options">詳細設定</a></li>
+        <li><a href="#logic">判定のしくみ</a></li>
+        <li><a href="#faq">うまくいかないとき</a></li>
+      </ol>
+    </nav>
+
+    <main>
+      <section class="card" id="about">
+        <h2><span class="no">1</span>このツールでできること</h2>
+        <p class="lead">図面と数量計算書を読み込んで、<b>数量や寸法が食い違っていないか</b>を自動で突き合わせます。照査で行う「蛍光ペンでのチェック」を手早く済ませるための補助ツールです。</p>
+        <div class="tablewrap"><table>
+          <thead><tr><th>チェック</th><th>内容</th></tr></thead>
+          <tbody>
+            <tr><td>① 数量表照合</td><td>図面の<b>数量表</b>の各行（掘削 125.0 m3 など）が、計算書の数量と合っているか</td></tr>
+            <tr><td>② 寸法照合</td><td>計算書の<b>計算式に使われている寸法</b>（<code>(0.30+0.80)/2×2.50×25.00</code> の 0.30・0.80・2.50・25.00）が図面にあるか。m と mm は自動で換算します</td></tr>
+            <tr><td>③ 計算式の検算</td><td>計算式を計算し直して、数量欄の値と合っているか</td></tr>
+            <tr><td>④〜⑥ 改訂比較</td><td>改訂前の図面も入れると、<b>変わった数値</b>と、<b>計算書で直すべき箇所</b>（修正候補の値つき）を出します</td></tr>
+          </tbody>
+        </table></div>
+        <p class="note info">ファイルは使っているパソコンの中だけで処理します。図面や計算書がインターネットに送られることはありません。</p>
+        <div class="cta">
+          <a class="btn primary" href="https://yamamotowt08.github.io/zumen-suryo-check/">ツールを開く</a>
+          <a class="btn" href="https://github.com/yamamotowt08/zumen-suryo-check/releases/latest">ダウンロード（HTML・exe）</a>
+        </div>
+      </section>
+
+      <section class="card" id="editions">
+        <h2><span class="no">2</span>3つの版の使い分け</h2>
+        <p>中身（照合のしかた）は3つとも同じです。普段は<b>ブラウザ版</b>、DocuWorks を読むときだけ <b>exe 版</b>を使うのがおすすめです。</p>
+        <div class="tablewrap"><table>
+          <thead><tr><th>版</th><th>使い方</th><th>向いている場面</th></tr></thead>
+          <tbody>
+            <tr><td>ブラウザ版</td><td><a href="https://yamamotowt08.github.io/zumen-suryo-check/">yamamotowt08.github.io/zumen-suryo-check</a> を開くだけ</td><td>普段使い。Windows・Mac どちらでも</td></tr>
+            <tr><td>HTML ファイル版</td><td><a href="https://github.com/yamamotowt08/zumen-suryo-check/releases/latest">ダウンロード</a>した <code>ZumenSuryoCheck.html</code> をダブルクリック</td><td>インターネットにつながらないパソコン。USB メモリで配れます</td></tr>
+            <tr><td>exe 版（Windows）</td><td><a href="https://github.com/yamamotowt08/zumen-suryo-check/releases/latest">ダウンロード</a>した <code>ZumenSuryoCheck.exe</code> をダブルクリック</td><td><b>DocuWorks 文書</b>を読むとき（DocuWorks が入っているパソコンで）</td></tr>
+          </tbody>
+        </table></div>
+        <p>ブラウザは Chrome・Edge・Firefox・Safari の最新版を使ってください。Internet Explorer では動きません。</p>
+      </section>
+
+      <section class="card" id="prepare">
+        <h2><span class="no">3</span>準備するもの</h2>
+        <h3>図面</h3>
+        <ul>
+          <li><b>文字情報のある PDF</b>（CAD から PDF 出力したもの）。PDF を開いて寸法の数字をマウスでなぞり、<b>文字として選択できれば OK</b> です。</li>
+          <li>スキャンした図面や、CAD の SHX フォントで文字が線に変換された PDF は読めません。CAD の出力設定で TrueType フォントにするか、OCR 済みの PDF を使ってください。</li>
+          <li>数量表は、見出し行に「<b>数量</b>」と、「単位」または「工種・種別・名称・規格」などがある表を自動で見つけます。</li>
+        </ul>
+        <h3>数量計算書</h3>
+        <ul>
+          <li>Excel（<code>.xlsx</code> <code>.xlsm</code> <code>.xls</code>）、PDF、CSV。</li>
+          <li>見出し行に「<b>数量</b>」と「単位」「名称」などがある表の形を読み取ります。見出しが無いシートも、単位の隣の数値を数量とみなして推定します。</li>
+          <li>計算式は、「計算式」列に書いた文字（<code>1.50×2.00×10.0</code>）でも、Excel の数式（<code>=B4*C4*D4</code>）でもかまいません。</li>
+        </ul>
+        <h3>改訂前の図面（図面が改訂されたときだけ）</h3>
+        <p>改訂前と改訂後の図面がそろっていれば、変わった数値と計算書の直すべき箇所を出せます（<a href="#revision">6. 図面が改訂されたとき</a>）。</p>
+      </section>
+
+      <section class="card" id="steps">
+        <h2><span class="no">4</span>使い方（3ステップ）</h2>
+        <ol class="steps">
+          <li><b>ファイルを入れる</b><span>「図面」「改訂前の図面（任意）」「数量計算書」の各欄にドラッグ＆ドロップ。<span class="ui">ファイルを選択</span>でも選べます。1つの欄に複数入れてもかまいません。</span></li>
+          <li><b>チェック実行</b><span><span class="ui">チェック実行</span>を押します。サンプル程度なら数秒、大きな図面集は数十秒かかります。</span></li>
+          <li><b>結果を見る・保存する</b><span>数字のタイルと表で要確認の箇所を確認し、<span class="ui">すべて（ZIP）</span>で結果をまとめて保存します。</span></li>
+        </ol>
+        <figure>
+          <img src="@@IMG:overview@@" alt="ツールの画面。上から、図面・改訂前の図面・数量計算書の3つの入力欄、チェック実行ボタン、結果の数字（数量表照合 要確認8行、図面に見当たらない寸法15個、計算式の検算NG 1式、改訂で計算書の要修正11箇所、数量表の変更が未反映4行）が並ぶ" width="799" height="609" loading="lazy">
+          <figcaption>開いたときの画面。最初はサンプル（擁壁工の改訂例）の結果が表示されています。自分のファイルを入れるとサンプルは外れます。</figcaption>
+        </figure>
+      </section>
+
+      <section class="card" id="read">
+        <h2><span class="no">5</span>結果の見方</h2>
+        <h3>数字のタイル</h3>
+        <p>チェックごとの「要確認の数」です。タイルを押すと、その結果の表に移動します。ゼロなら緑、残っていれば赤や紫になります。</p>
+
+        <h3>色の意味</h3>
+        <div class="tablewrap"><table>
+          <thead><tr><th>色</th><th>意味</th></tr></thead>
+          <tbody>
+            <tr class="tone-ok"><td><span class="sw"></span>緑</td><td>一致</td></tr>
+            <tr class="tone-okish"><td><span class="sw"></span>黄緑</td><td>端数処理・丸めの範囲で一致（例：図面 125、計算書 125.3）</td></tr>
+            <tr class="tone-warn"><td><span class="sw"></span>黄</td><td>要確認（数量は同じだが名称が違う、など）</td></tr>
+            <tr class="tone-miss"><td><span class="sw"></span>橙</td><td>計算書に該当する数量が無い（計上漏れの可能性）</td></tr>
+            <tr class="tone-bad"><td><span class="sw"></span>赤</td><td>数量の不一致／図面に見当たらない寸法／検算 NG</td></tr>
+            <tr class="tone-rev"><td><span class="sw dash"></span>紫（破線）</td><td>改訂で変わった数値／計算書の要修正箇所</td></tr>
+          </tbody>
+        </table></div>
+
+        <h3>図面ビュー</h3>
+        <figure>
+          <img src="@@IMG:viewer@@" alt="図面ビュー。図面の上に色枠が重なり、高さ寸法 2,800 の紫の破線枠にカーソルを合わせると「改訂（変更）: 2,500 → 2,800、判定：計算書に旧値（要修正）、計算書の旧値：数量計算書!C5『2.50』ほか」と表示されている" width="800" height="600" loading="lazy">
+          <figcaption>図面の上に照合結果の枠が重なります。枠にカーソルを合わせると、計算書のどこと照合したかが出ます。</figcaption>
+        </figure>
+        <ul>
+          <li>表の行をクリックすると、図面ビューのその位置に移動して枠が点滅します。</li>
+          <li><span class="ui">＋</span><span class="ui">−</span>で拡大・縮小、<span class="ui">幅に合わせる</span>で全体表示。上部のチェックで枠の種類ごとに表示を切り替えられます。</li>
+          <li><b>枠の付いていない寸法は、計算書で使われていない寸法</b>です。たとえば図面の天端幅 300 に枠が無く、計算書側に 0.35 が「図面に見当たらない」と出ていれば、転記ミスの可能性があります。</li>
+        </ul>
+
+        <h3>① 数量表照合</h3>
+        <figure>
+          <img src="@@IMG:qty@@" alt="数量表照合の表。掘削・埋戻しは一致、擁壁本体は図面 34.4 に対し計算書 35.9 で数量不一致、水抜きパイプは計算書に該当なし" width="799" height="609" loading="lazy">
+          <figcaption>図面の数量表の1行ごとに、対応する計算書の行と数量を並べます。</figcaption>
+        </figure>
+        <div class="tablewrap"><table>
+          <thead><tr><th>判定</th><th>意味・確認すること</th></tr></thead>
+          <tbody>
+            <tr><td><span class="chip tone-ok">一致</span></td><td>名称・単位・数量とも合っている</td></tr>
+            <tr><td><span class="chip tone-okish">一致(端数処理)</span></td><td>表示の桁数をそろえると一致（図面 2.5、計算書 2.48 など）</td></tr>
+            <tr><td><span class="chip tone-bad">数量不一致</span></td><td>同じ項目が見つかったが数量が違う。「差」の列を確認</td></tr>
+            <tr><td><span class="chip tone-warn">数量のみ一致(名称要確認)</span></td><td>名称は似ていないが数量と単位が同じ行がある。名称の書き方の違いか確認</td></tr>
+            <tr><td><span class="chip tone-miss">計算書に該当なし</span></td><td>対応する行が計算書に無い。<b>計上漏れ</b>の可能性</td></tr>
+          </tbody>
+        </table></div>
+
+        <h3>② 寸法照合</h3>
+        <div class="tablewrap"><table>
+          <thead><tr><th>判定</th><th>意味・確認すること</th></tr></thead>
+          <tbody>
+            <tr><td><span class="chip tone-ok">一致</span></td><td>同じ値が図面にある（計算書 2.50 ⇔ 図面 2,500 など、m と mm は換算して比較）</td></tr>
+            <tr><td><span class="chip tone-okish">丸め一致</span></td><td>計算書の値が丸めた値として一致（計算書 0.33 ⇔ 図面 333）</td></tr>
+            <tr><td><span class="chip tone-bad">図面に見当たらない</span></td><td>図面のどこにも無い。<b>転記ミス</b>のほか、平均幅や法長など<b>計算で求めた値</b>でも出ます</td></tr>
+            <tr><td><span class="chip tone-muted">対象外</span></td><td>円周率など、詳細設定で除外した値</td></tr>
+          </tbody>
+        </table></div>
+        <p class="note">「一致」は<b>同じ数値が図面のどこかにある</b>という意味で、その寸法の位置まで正しいとは限りません。1〜9 の整数や 2,000 のようによく出る値は偶然一致することがあるので、「図面の該当」の数が多い行は図面ビューで確かめてください。</p>
+
+        <h3>③ 計算式の検算</h3>
+        <p>計算式（<code>1.00×0.10×25.00</code>）を計算し直した値（2.5）と、数量欄の値（2.6）を比べます。<span class="chip tone-bad">検算NG</span>は、計算式か数量のどちらかを直し忘れている可能性があります。</p>
+      </section>
+
+      <section class="card" id="revision">
+        <h2><span class="no">6</span>図面が改訂されたとき</h2>
+        <p>「図面」欄に<b>改訂後の図面</b>、「改訂前の図面」欄に<b>改訂前の図面</b>、「数量計算書」欄に<b>直す前の計算書</b>を入れてチェックします。④〜⑥のタブが増えます。</p>
+        <div class="example" aria-label="例">
+          <span>図面の高さ寸法</span><span class="arrow">2,500 → 2,800</span><span>（改訂で変更）</span>
+          <span>計算書 数量計算書!C5</span><span class="arrow">2.50 のまま</span><span><span class="chip tone-rev">要修正</span> 修正候補 <b class="num">2.80</b></span>
+        </div>
+        <figure>
+          <img src="@@IMG:impact@@" alt="計算書への影響の表。数量計算書!C5 の 2.50 は図面の 2,500→2,800 の変更で要修正、修正候補 2.80。25.00 は延長 25.00→28.00 の変更で要修正、修正候補 28.00" width="799" height="609" loading="lazy">
+          <figcaption>⑤ 計算書への影響。旧図面の値のまま残っている計算書のセルと、新しい値（計算書の単位に換算済み）が並びます。</figcaption>
+        </figure>
+        <div class="tablewrap"><table>
+          <thead><tr><th>タブ</th><th>内容</th></tr></thead>
+          <tbody>
+            <tr><td>④ 改訂差分</td><td>改訂前と新図面で変わった数値の一覧（変更・追加・削除）</td></tr>
+            <tr><td>⑤ 計算書への影響</td><td><span class="chip tone-rev">要修正</span>：旧値が新図面のどこにも無い。修正候補の値に直す<br><span class="chip tone-warn">要確認</span>：旧値が新図面の別の箇所にも残っている（別の寸法として使っている可能性）</td></tr>
+            <tr><td>⑥ 数量表の変更</td><td>図面の数量表で変わった行と、計算書が新しい数量になっているか（<span class="chip tone-rev">計算書が旧数量のまま</span>など）</td></tr>
+          </tbody>
+        </table></div>
+        <ul>
+          <li>新旧のページは中の文字の似かたで<b>自動で対応付け</b>ます。図面の追加・削除・順番の入れ替えがあっても大丈夫です。</li>
+          <li>PDF を出力し直して図面全体が少しずれていても、自動で補正して比べます。</li>
+          <li>形が変わって寸法の文字が動いただけ（値は同じ）のものは、差分に出しません。</li>
+        </ul>
+      </section>
+
+      <section class="card" id="save">
+        <h2><span class="no">7</span>結果を保存する</h2>
+        <p>結果の上にある<span class="ui">すべて（ZIP）</span>で、次のファイルをまとめて保存できます。1つずつ保存することもできます。</p>
+        <div class="tablewrap"><table>
+          <thead><tr><th>ファイル</th><th>内容</th></tr></thead>
+          <tbody>
+            <tr><td><code>照合結果.xlsx</code></td><td>サマリーと、①〜⑥の結果表、読み込んだファイルの一覧。照査記録としてそのまま使えます</td></tr>
+            <tr><td><code>（図面名）_照合マーク.pdf</code></td><td>図面に色枠を付けたもの。Acrobat などで枠にカーソルを合わせると詳細が出ます</td></tr>
+            <tr><td><code>（図面名）_改訂前_差分マーク.pdf</code></td><td>改訂前の図面で、変わった数値に紫の破線枠を付けたもの</td></tr>
+            <tr><td><code>（計算書名）_照合マーク.xlsx</code></td><td>計算書のコピー。照合したセルを色分けし、コメントに照合結果と修正候補を書き込みます</td></tr>
+          </tbody>
+        </table></div>
+        <figure>
+          <img src="@@IMG:marked_pdf@@" alt="照合マーク付きの図面PDF。寸法 800・1,000・100・50 に緑の枠、改訂で変わった 2,800・@1,500 と数量表の数量に紫の破線枠と赤の枠" width="1483" height="826" loading="lazy">
+          <figcaption>照合マーク付きの図面 PDF（改訂後の図面）。</figcaption>
+        </figure>
+        <p class="note info">元のファイルは書き換えません。色分けした計算書はコピーなので、元のブックにあるグラフや図形は省かれることがあります。</p>
+      </section>
+
+      <section class="card" id="options">
+        <h2><span class="no">8</span>詳細設定</h2>
+        <p><span class="ui">チェック実行</span>の右にある「詳細設定」で変えられます。ふつうは変えなくてかまいません。</p>
+        <div class="tablewrap"><table>
+          <thead><tr><th>設定</th><th>内容</th></tr></thead>
+          <tbody>
+            <tr><td>丸め一致を許容する</td><td>計算書の 0.33 と図面の 333 のように、丸めた値を一致とみなします（小数2桁以上の値のみ）。オフにすると完全一致だけを一致とします</td></tr>
+            <tr><td>cm としても照合する</td><td>舗装厚の「5」などを cm と読み、計算書の 0.05 と照合します。誤一致が増えるので必要なときだけ</td></tr>
+            <tr><td>非表示シートも対象にする</td><td>Excel の非表示シート（単価表など）は普段は読みません。必要ならオンに</td></tr>
+            <tr><td>除外する値</td><td>寸法照合から外す値。円周率（3.14 など）が初期値です。単位体積重量など、図面に書かれない定数を追加できます</td></tr>
+          </tbody>
+        </table></div>
+      </section>
+
+      <section class="card" id="logic">
+        <h2><span class="no">9</span>判定のしくみ</h2>
+        <ul>
+          <li><b>名称の照合</b>：工種・種別・規格をつなげた名称の似かたで対応付けます。空欄のセルは上の行の値を引き継ぎます（工種を1回だけ書く表に対応）。</li>
+          <li><b>寸法の換算</b>：図面の単位なしの数値は mm または m、計算書の値は m として比べます。<code>L=25.00m</code> のように単位が付いていればその単位で読みます。</li>
+          <li><b>寸法として扱わない数値</b>：<code>m3</code> の 3、鉄筋の <code>D13</code>、規格の <code>18-8-40</code>、測点 <code>No.12+5.0</code>、日付、縮尺 <code>S=1:50</code>、勾配 <code>1:0.5</code> の 1、図面の数量表の中の数値。</li>
+          <li><b>計算式の読み取り</b>：<code>×</code> <code>÷</code> <code>x</code> も演算子として読みます。<code>(a+b)/2</code> の 2 は寸法ではないので除きます。</li>
+        </ul>
+      </section>
+
+      <section class="card" id="faq">
+        <h2><span class="no">10</span>うまくいかないとき</h2>
+        <details><summary>「文字情報がありません」と出る</summary><div>
+          <p>その PDF ページに文字のデータがありません。スキャン画像の PDF か、CAD の SHX フォントで文字が線になっています。CAD の PDF 出力で TrueType フォントを使うか、Acrobat などで OCR をかけてから読み込んでください。</p></div></details>
+        <details><summary>「数量表が見つかりませんでした」と出る</summary><div>
+          <p>見出し行に「数量」と「単位」（または「工種」「名称」など）が無い表は見つけられません。見出しの文字が「数 量」のように離れていても読めますが、画像になっている表は読めません。寸法照合は数量表が無くても行えます。</p></div></details>
+        <details><summary>「計算結果を取得できない数式」と出る</summary><div>
+          <p>Excel 以外のソフトで作ったブックなど、計算結果が保存されていない数式があります。Excel で開いて上書き保存してから読み込むと改善します。</p></div></details>
+        <details><summary>「図面に見当たらない」がとても多い</summary><div>
+          <p>平均幅・法長・面積など計算で求めた値や、単位体積重量などの定数も「図面に見当たらない」になります。定数は詳細設定の「除外する値」に入れると外せます。図面がスキャン画像で文字が読めていない場合も多くなります（「読込ファイル」タブで数値の数を確認）。</p></div></details>
+        <details><summary>違う行どうしが対応付けられている</summary><div>
+          <p>名称の似かたで対応付けているため、図面と計算書で名称の書き方が大きく違うと別の行と組むことがあります。「名称類似度」が低い行は内容を確認してください。</p></div></details>
+        <details><summary>DocuWorks の文書を読みたい</summary><div>
+          <p>ブラウザ版は DocuWorks を読めません。DocuWorks が入っている Windows パソコンで exe 版を使ってください。DocuWorks からは文字の位置が取れないため、照合はできますが図面への枠付けは行いません。</p></div></details>
+        <details><summary>ツールの URL が開けない（会社のネットワーク）</summary><div>
+          <p>社内のネットワークで github.io が制限されていることがあります。<a href="https://github.com/yamamotowt08/zumen-suryo-check/releases/latest">ダウンロードページ</a>の <code>ZumenSuryoCheck.html</code> を保存し、ダブルクリックで開いてください。インターネットにつながっていなくても動きます。</p></div></details>
+        <details><summary>exe 版で「Windows によって PC が保護されました」と出る</summary><div>
+          <p>署名の無い exe のため表示されます。<span class="ui">詳細情報</span>→<span class="ui">実行</span>を押すと起動します。</p></div></details>
+        <details><summary>exe 版で「xdwapi.dll を読み込めません」と出る</summary><div>
+          <p>DocuWorks が入っていないか、DocuWorks とツールの 32bit／64bit が合っていません。<code>ZumenSuryoCheck_32bit.exe</code> を試してください。</p></div></details>
+      </section>
+
+      <footer>
+        <span>照合結果は確認作業の補助です。最終判断は必ず図面・計算書を見て行ってください。</span>
+        <span><a href="https://github.com/yamamotowt08/zumen-suryo-check">github.com/yamamotowt08/zumen-suryo-check</a>（MIT License）　このページは印刷してマニュアルとしても使えます（<kbd>Ctrl</kbd>+<kbd>P</kbd>）。</span>
+      </footer>
+    </main>
+  </div>
+</div>
+</body>
+</html>

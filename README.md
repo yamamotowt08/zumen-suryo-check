@@ -4,6 +4,8 @@
 
 ## 使い始める
 
+**使い方の説明（画面写真つき）：https://yamamotowt08.github.io/zumen-suryo-check/guide.html**
+
 | 版 | 使い方 | 向いている場面 |
 |---|---|---|
 | **ブラウザ版** | **https://yamamotowt08.github.io/zumen-suryo-check/ を開くだけ**。ファイルを入れるとブラウザの中で照合し、結果を保存できます。ファイルはどこにも送信されません | exe を実行できないPC、Mac、まず試したいとき |
@@ -108,7 +110,8 @@ zumen_check/
 ├─ docs/index.html     ブラウザ版（web/build.py で作成。GitHub Pages で公開）
 ├─ web/
 │  ├─ src/             ブラウザ版のソース（照合ロジックは core/ を JavaScript に移植したもの）
-│  └─ build.py         ライブラリ・CMap・サンプルを埋め込んで HTML 1ファイルにまとめる
+│  ├─ guide/           使い方ページの画面写真
+│  └─ build.py         ライブラリ・CMap・サンプルを埋め込んで HTML 1ファイルにまとめる（docs/guide.html も作成）
 ├─ cli.py              コマンドライン版
 ├─ build_exe.bat       exe 作成（Windows）
 ├─ requirements.txt
