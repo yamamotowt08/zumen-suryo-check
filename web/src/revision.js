@@ -135,8 +135,11 @@ function analyzeRevision(olds, news, calcDims, dimResults, qtyResults, calcRows,
   const res = { changes: [], impacts: [], tableChanges: [], pagePairs: [], notes: [] };
   const exOf = new Map([...olds, ...news].map(x => [x.doc, x.ex]));
   const { pairs, unOld, unNew } = pairPages(olds.map(x => x.doc), news.map(x => x.doc));
-  for (const u of unOld) res.notes.push(`改訂前 ${u.d.name} p.${u.p}：対応する新図面のページが見つかりません（削除されたページ？）`);
-  for (const u of unNew) res.notes.push(`新図面 ${u.d.name} p.${u.p}：対応する改訂前のページが見つかりません（追加されたページ？）`);
+  res.pairs = pairs.map(pr => ({ oldDoc: pr.old.d, oldPage: pr.old.p, newDoc: pr.new.d, newPage: pr.new.p, sim: pr.sim }));
+  res.unOld = unOld; res.unNew = unNew;
+  const hasText = u => u.d.pages[u.p - 1] && u.d.pages[u.p - 1].length;
+  for (const u of unOld.filter(hasText)) res.notes.push(`改訂前 ${u.d.name} p.${u.p}：対応する新図面のページが見つかりません（削除されたページ？）`);
+  for (const u of unNew.filter(hasText)) res.notes.push(`新図面 ${u.d.name} p.${u.p}：対応する改訂前のページが見つかりません（追加されたページ？）`);
   for (const pr of pairs) {
     const O = exOf.get(pr.old.d).numbers.filter(t => t.loc.page === pr.old.p).sort(cmpKey);
     const N = exOf.get(pr.new.d).numbers.filter(t => t.loc.page === pr.new.p).sort(cmpKey);

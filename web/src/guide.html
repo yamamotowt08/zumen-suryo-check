@@ -189,6 +189,7 @@ footer { font-size: 13px; color: var(--ink-2); display: grid; gap: 4px; }
         <li><a href="#steps">使い方（3ステップ）</a></li>
         <li><a href="#read">結果の見方</a></li>
         <li><a href="#revision">図面が改訂されたとき</a></li>
+        <li><a href="#visual">見た目の比較（重ね合わせ）</a></li>
         <li><a href="#save">結果を保存する</a></li>
         <li><a href="#options">詳細設定</a></li>
         <li><a href="#logic">判定のしくみ</a></li>
@@ -207,6 +208,7 @@ footer { font-size: 13px; color: var(--ink-2); display: grid; gap: 4px; }
             <tr><td>② 寸法照合</td><td>計算書の<b>計算式に使われている寸法</b>（<code>(0.30+0.80)/2×2.50×25.00</code> の 0.30・0.80・2.50・25.00）が図面にあるか。m と mm は自動で換算します</td></tr>
             <tr><td>③ 計算式の検算</td><td>計算式を計算し直して、数量欄の値と合っているか</td></tr>
             <tr><td>④〜⑥ 改訂比較</td><td>改訂前の図面も入れると、<b>変わった数値</b>と、<b>計算書で直すべき箇所</b>（修正候補の値つき）を出します</td></tr>
+            <tr><td>⑦ 見た目の比較</td><td>改訂前と新図面を<b>重ねて</b>、消えた線を赤、増えた線を青で表示します。数値以外の変更（線の形・注記・記号）も見つかります</td></tr>
           </tbody>
         </table></div>
         <p class="note info">ファイルは使っているパソコンの中だけで処理します。図面や計算書がインターネットに送られることはありません。</p>
@@ -218,7 +220,7 @@ footer { font-size: 13px; color: var(--ink-2); display: grid; gap: 4px; }
 
       <section class="card" id="editions">
         <h2><span class="no">2</span>3つの版の使い分け</h2>
-        <p>中身（照合のしかた）は3つとも同じです。普段は<b>ブラウザ版</b>、DocuWorks を読むときだけ <b>exe 版</b>を使うのがおすすめです。</p>
+        <p>①〜⑥の照合は3つとも同じです。<b>⑦ 見た目の比較はブラウザ版（HTML ファイル版を含む）だけ</b>の機能です。普段は<b>ブラウザ版</b>、DocuWorks を読むときだけ <b>exe 版</b>を使うのがおすすめです。</p>
         <div class="tablewrap"><table>
           <thead><tr><th>版</th><th>使い方</th><th>向いている場面</th></tr></thead>
           <tbody>
@@ -235,7 +237,8 @@ footer { font-size: 13px; color: var(--ink-2); display: grid; gap: 4px; }
         <h3>図面</h3>
         <ul>
           <li><b>文字情報のある PDF</b>（CAD から PDF 出力したもの）。PDF を開いて寸法の数字をマウスでなぞり、<b>文字として選択できれば OK</b> です。</li>
-          <li>スキャンした図面や、CAD の SHX フォントで文字が線に変換された PDF は読めません。CAD の出力設定で TrueType フォントにするか、OCR 済みの PDF を使ってください。</li>
+          <li>スキャンした図面や、CAD の SHX フォントで文字が線に変換された PDF は、数値の照合ができません。CAD の出力設定で TrueType フォントにするか、OCR 済みの PDF を使ってください。</li>
+          <li>スキャン画像（PDF・PNG・JPG）でも、<a href="#visual">⑦ 見た目の比較</a>はできます。</li>
           <li>数量表は、見出し行に「<b>数量</b>」と、「単位」または「工種・種別・名称・規格」などがある表を自動で見つけます。</li>
         </ul>
         <h3>数量計算書</h3>
@@ -348,15 +351,66 @@ footer { font-size: 13px; color: var(--ink-2); display: grid; gap: 4px; }
         </ul>
       </section>
 
+      <section class="card" id="visual">
+        <h2><span class="no">7</span>見た目の比較（重ね合わせ）</h2>
+        <p>「改訂前の図面」を入れると、新旧の図面を画像として重ねた結果が<b>⑦ 見た目の比較</b>タブに出ます。数値の比較では拾えない、線の形・注記・記号の変更も見つかります。</p>
+        <div class="tablewrap"><table>
+          <thead><tr><th>色</th><th>意味</th></tr></thead>
+          <tbody>
+            <tr><td><span class="sw" style="--mk:rgb(230,20,20);background:rgb(230,20,20)"></span>赤</td><td>改訂前だけにある線（消えた線・文字）</td></tr>
+            <tr><td><span class="sw" style="--mk:rgb(0,90,255);background:rgb(0,90,255)"></span>青</td><td>新図面だけにある線（増えた線・文字）</td></tr>
+            <tr><td><span class="sw" style="--mk:rgb(110,116,124);background:rgb(110,116,124)"></span>灰</td><td>両方にある線（変わっていない）</td></tr>
+            <tr class="tone-warn"><td><span class="sw"></span>橙の枠</td><td>変更箇所。左の一覧の番号を押すとその場所を拡大します</td></tr>
+          </tbody>
+        </table></div>
+        <figure>
+          <img src="@@IMG:vis_detail@@" alt="擁壁の断面を拡大した比較画面。改訂前の天端と寸法 300 が赤、新図面の高くなった天端が青で表示されている" width="800" height="600" loading="lazy">
+          <figcaption>変更箇所を拡大したところ。擁壁の高さが変わり、改訂前の天端（赤）と新図面の天端（青）が並んで見えます。</figcaption>
+        </figure>
+
+        <h3>位置合わせは自動</h3>
+        <ul>
+          <li>用紙サイズの違い、PDF の余白のずれ、スキャンの傾き・縮尺、90°回転を<b>自動で補正</b>してから重ねます。</li>
+          <li>結果の上に「倍率・回転・移動」と「線の一致」が出ます。線の一致が低い（60% 未満）ときは警告が出るので、下の方法で調整してください。</li>
+          <li><span class="ui">改訂前をずらす</span>の矢印で 1px ずつ（Shift を押しながらで 10px）動かせます。<span class="ui">自動で合わせ直す</span>で最初の状態に戻ります。</li>
+        </ul>
+
+        <h3>動いた部分だけ合わせる（部分比較）</h3>
+        <p>改訂で表題欄や詳細図の<b>位置だけが動いた</b>場合、図面全体を合わせると、その部分が赤と青の二重に見えます。</p>
+        <figure>
+          <img src="@@IMG:vis_before@@" alt="比較画面。図面全体は合っているが、右下の表題欄だけが赤と青の二重になっている" width="799" height="609" loading="lazy">
+          <figcaption>表題欄の位置が変わった図面。全体の位置は合っていますが、表題欄（7）は動いた分だけ二重に見えます。</figcaption>
+        </figure>
+        <ol>
+          <li><span class="ui">範囲を選んで合わせる（部分比較）</span>を押します。</li>
+          <li>動いた部分（赤い方）をドラッグして囲みます。</li>
+          <li>囲んだ範囲が赤く浮き上がるので、新図面の同じもの（青い方）の<b>近くまでドラッグして離します</b>。ぴったり重ねなくても、近くの一致する位置に<b>自動で吸着</b>します。</li>
+        </ol>
+        <figure>
+          <img src="@@IMG:vis_after@@" alt="吸着させた後の表題欄。表題欄は灰色で重なり、追加された（改訂1）が青、日付の数字だけが赤と青で残っている" width="800" height="600" loading="lazy">
+          <figcaption>吸着させた後。表題欄の中で残る違いは、追加された「（改訂1）」（7）と日付の数字（8）だけになります。</figcaption>
+        </figure>
+        <p>合わせた範囲は左の一覧に出て、<span class="ui">×</span>で取り消せます。範囲はいくつでも追加できます。</p>
+
+        <h3>表示の切り替え</h3>
+        <ul>
+          <li><span class="ui">色分け</span>（ふつう）／<span class="ui">違いだけ強調</span>（共通の線を薄く）／<span class="ui">新図面</span>／<span class="ui">改訂前</span>（位置を合わせた後の図面だけ）</li>
+          <li>「ずれ ○px まで同じとみなす」：線の太さや出力のわずかな違いで差分が多く出るときは大きくします（初期値 2px）。</li>
+          <li>比べるページが4組までなら「チェック実行」のときに全部比べます。5組以上あるときは、タブで選んだページから比べます（<span class="ui">すべてのページを比較</span>でまとめて比べられます）。</li>
+        </ul>
+        <p class="note">画像として比べるため、CAD の出力設定（線の太さ・フォント）が違うだけでも差分として出ることがあります。そのときは「ずれ」を大きくするか、<span class="ui">違いだけ強調</span>で目立つ箇所から確認してください。</p>
+      </section>
+
       <section class="card" id="save">
-        <h2><span class="no">7</span>結果を保存する</h2>
+        <h2><span class="no">8</span>結果を保存する</h2>
         <p>結果の上にある<span class="ui">すべて（ZIP）</span>で、次のファイルをまとめて保存できます。1つずつ保存することもできます。</p>
         <div class="tablewrap"><table>
           <thead><tr><th>ファイル</th><th>内容</th></tr></thead>
           <tbody>
-            <tr><td><code>照合結果.xlsx</code></td><td>サマリーと、①〜⑥の結果表、読み込んだファイルの一覧。照査記録としてそのまま使えます</td></tr>
+            <tr><td><code>照合結果.xlsx</code></td><td>サマリーと、①〜⑦の結果表（⑦は変更箇所の位置を mm で）、読み込んだファイルの一覧。照査記録としてそのまま使えます</td></tr>
             <tr><td><code>（図面名）_照合マーク.pdf</code></td><td>図面に色枠を付けたもの。Acrobat などで枠にカーソルを合わせると詳細が出ます</td></tr>
             <tr><td><code>（図面名）_改訂前_差分マーク.pdf</code></td><td>改訂前の図面で、変わった数値に紫の破線枠を付けたもの</td></tr>
+            <tr><td><code>新旧比較_見た目.pdf</code></td><td>⑦ 見た目の比較の結果（全ページ）。赤・青の色分けと変更箇所の番号、凡例つき。共有用に</td></tr>
             <tr><td><code>（計算書名）_照合マーク.xlsx</code></td><td>計算書のコピー。照合したセルを色分けし、コメントに照合結果と修正候補を書き込みます</td></tr>
           </tbody>
         </table></div>
@@ -368,7 +422,7 @@ footer { font-size: 13px; color: var(--ink-2); display: grid; gap: 4px; }
       </section>
 
       <section class="card" id="options">
-        <h2><span class="no">8</span>詳細設定</h2>
+        <h2><span class="no">9</span>詳細設定</h2>
         <p><span class="ui">チェック実行</span>の右にある「詳細設定」で変えられます。ふつうは変えなくてかまいません。</p>
         <div class="tablewrap"><table>
           <thead><tr><th>設定</th><th>内容</th></tr></thead>
@@ -382,7 +436,7 @@ footer { font-size: 13px; color: var(--ink-2); display: grid; gap: 4px; }
       </section>
 
       <section class="card" id="logic">
-        <h2><span class="no">9</span>判定のしくみ</h2>
+        <h2><span class="no">10</span>判定のしくみ</h2>
         <ul>
           <li><b>名称の照合</b>：工種・種別・規格をつなげた名称の似かたで対応付けます。空欄のセルは上の行の値を引き継ぎます（工種を1回だけ書く表に対応）。</li>
           <li><b>寸法の換算</b>：図面の単位なしの数値は mm または m、計算書の値は m として比べます。<code>L=25.00m</code> のように単位が付いていればその単位で読みます。</li>
@@ -392,7 +446,7 @@ footer { font-size: 13px; color: var(--ink-2); display: grid; gap: 4px; }
       </section>
 
       <section class="card" id="faq">
-        <h2><span class="no">10</span>うまくいかないとき</h2>
+        <h2><span class="no">11</span>うまくいかないとき</h2>
         <details><summary>「文字情報がありません」と出る</summary><div>
           <p>その PDF ページに文字のデータがありません。スキャン画像の PDF か、CAD の SHX フォントで文字が線になっています。CAD の PDF 出力で TrueType フォントを使うか、Acrobat などで OCR をかけてから読み込んでください。</p></div></details>
         <details><summary>「数量表が見つかりませんでした」と出る</summary><div>
@@ -403,6 +457,8 @@ footer { font-size: 13px; color: var(--ink-2); display: grid; gap: 4px; }
           <p>平均幅・法長・面積など計算で求めた値や、単位体積重量などの定数も「図面に見当たらない」になります。定数は詳細設定の「除外する値」に入れると外せます。図面がスキャン画像で文字が読めていない場合も多くなります（「読込ファイル」タブで数値の数を確認）。</p></div></details>
         <details><summary>違う行どうしが対応付けられている</summary><div>
           <p>名称の似かたで対応付けているため、図面と計算書で名称の書き方が大きく違うと別の行と組むことがあります。「名称類似度」が低い行は内容を確認してください。</p></div></details>
+        <details><summary>見た目の比較で違いが多すぎる／位置がずれている</summary><div>
+          <p>「線の一致」が低いときは位置合わせがずれています。<span class="ui">改訂前をずらす</span>で調整するか、合っていない部分を<span class="ui">範囲を選んで合わせる</span>で吸着させてください。線の太さやフォントの違いで細かい差分が多いときは「ずれ ○px まで同じとみなす」を大きくしてください。</p></div></details>
         <details><summary>DocuWorks の文書を読みたい</summary><div>
           <p>ブラウザ版は DocuWorks を読めません。DocuWorks が入っている Windows パソコンで exe 版を使ってください。DocuWorks からは文字の位置が取れないため、照合はできますが図面への枠付けは行いません。</p></div></details>
         <details><summary>ツールの URL が開けない（会社のネットワーク）</summary><div>

@@ -30,7 +30,7 @@ LIBS = [
     ('pdf-lib', '1.17.1', 'dist/pdf-lib.min.js'),
     ('jszip', '3.10.1', 'dist/jszip.min.js'),
 ]
-APP_ORDER = ['textutil.js', 'model.js', 'xlformula.js', 'readers.js', 'extract.js', 'matcher.js',
+APP_ORDER = ['textutil.js', 'model.js', 'xlformula.js', 'readers.js', 'extract.js', 'matcher.js', 'compare.js',
              'revision.js', 'runner.js', 'report.js', 'ui.js']
 JP_CMAP = re.compile(r'^(78|83pv|90|Add|Adobe-Japan1|EUC|Ext|H\.|V\.|Hankaku|Hiragana|Katakana|NWP|RKSJ|Roman|UniJIS|WP-Symbol)')
 SAMPLES = {

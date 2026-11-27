@@ -1,6 +1,7 @@
 // ============================================================ readers：PDF / Excel / CSV / テキストの読込
 const PDF_EXT = ['.pdf'], EXCEL_EXT = ['.xlsx', '.xlsm', '.xls'], CSV_EXT = ['.csv'], TEXT_EXT = ['.txt'], XDW_EXT = ['.xdw', '.xbd'];
-const SUPPORTED_EXT = [...PDF_EXT, ...EXCEL_EXT, ...CSV_EXT, ...TEXT_EXT, ...XDW_EXT];
+const IMG_EXT = ['.png', '.jpg', '.jpeg'];
+const SUPPORTED_EXT = [...PDF_EXT, ...EXCEL_EXT, ...CSV_EXT, ...TEXT_EXT, ...XDW_EXT, ...IMG_EXT];
 const extOf = name => { const i = name.lastIndexOf('.'); return i >= 0 ? name.slice(i).toLowerCase() : ''; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -15,6 +16,7 @@ async function readAny(file, id) {
   else if (EXCEL_EXT.includes(ext)) doc = readExcel(bytes, id, file.name);
   else if (CSV_EXT.includes(ext)) doc = readCsv(bytes, id, file.name);
   else if (TEXT_EXT.includes(ext)) doc = readTextFile(bytes, id, file.name);
+  else if (IMG_EXT.includes(ext)) doc = await readImage(bytes, id, file.name);
   else throw new Error('未対応の形式です: ' + ext);
   doc.bytes = bytes;
   doc.ext = ext;
@@ -216,6 +218,16 @@ function readCsv(bytes, id, name) {
   const stem = name.replace(/\.[^.]+$/, '');
   doc.sheets.push(sheetFromSheetJS(wb.Sheets[wb.SheetNames[0]], stem, false));
   finishBook(doc);
+  return doc;
+}
+
+// ---------------------------------------------------------------- 画像（スキャンした図面など。見た目の比較のみ）
+async function readImage(bytes, id, name) {
+  const doc = new SourceDoc(id, name, 'image');
+  doc.image = await createImageBitmap(new Blob([bytes]));
+  doc.pages = [[]];
+  doc.pageInfo = [{ view: [0, 0, doc.image.width, doc.image.height], rotate: 0 }];
+  doc.warnings.push('画像ファイルのため文字は読めません（見た目の比較のみ行います）');
   return doc;
 }
 

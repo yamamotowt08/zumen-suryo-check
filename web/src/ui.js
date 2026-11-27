@@ -16,8 +16,8 @@ const isIssue = st => ['bad', 'miss', 'warn', 'rev'].includes(toneOf(st));
 const stem = n => n.replace(/\.[^.]+$/, '');
 
 const TRAYS = [
-  { key: 'drawings', title: '図面', sub: '改訂があるときは新しい図面', hint: '文字情報のある PDF（CAD から出力したもの）', accept: '.pdf,.txt,.xdw,.xbd' },
-  { key: 'olds', title: '改訂前の図面', optional: true, hint: '入れると新旧で変わった数値と、計算書で直すべき箇所を出します', accept: '.pdf,.txt,.xdw,.xbd' },
+  { key: 'drawings', title: '図面', sub: '改訂があるときは新しい図面', hint: 'CAD から出力した PDF。スキャン画像（PNG・JPG）は見た目の比較のみ', accept: '.pdf,.png,.jpg,.jpeg,.txt,.xdw,.xbd' },
+  { key: 'olds', title: '改訂前の図面', optional: true, hint: '入れると新旧の図面を重ねて違いを色で表示し、計算書で直すべき箇所も出します', accept: '.pdf,.png,.jpg,.jpeg,.txt,.xdw,.xbd' },
   { key: 'calcs', title: '数量計算書', hint: 'Excel（.xlsx .xls）・PDF・CSV', accept: '.xlsx,.xlsm,.xls,.csv,.pdf,.txt,.xdw,.xbd' },
 ];
 
@@ -25,6 +25,7 @@ const state = {
   files: { drawings: [], olds: [], calcs: [] }, sample: false, R: null, running: false,
   tab: 'view', onlyIssues: true, outputs: new Map(),
   viewer: { doc: null, page: 1, zoom: 'fit', seq: 0, task: null, show: { qty: true, dim: true, rev: true, check: true } },
+  vis: { pairs: [], idx: 0, mode: 'diff', tol: 2, zoom: 'fit', busy: false, sel: null },
 };
 
 // ---------------------------------------------------------------- 入力トレイ
@@ -100,7 +101,19 @@ async function run() {
     const firstPdf = [...R.draws, ...R.calcs, ...R.olds].map(x => x.doc).find(d => d.kind === 'pdf');
     state.viewer.doc = firstPdf || null;
     state.viewer.page = 1;
-    state.tab = firstPdf ? 'view' : 'qty';
+    state.vis.pairs = visualPairsOf(R);
+    state.vis.idx = 0;
+    R.visualPairs = state.vis.pairs;
+    // ページ数が少なければ、見た目の比較もここで済ませる
+    if (state.vis.pairs.length && state.vis.pairs.length <= 4) {
+      for (let i = 0; i < state.vis.pairs.length; i++) {
+        log(`見た目の比較中（${i + 1} / ${state.vis.pairs.length}）: ${state.vis.pairs[i].label}`);
+        await sleep(0);
+        await computeVisual(state.vis.pairs[i], { tol: state.vis.tol });
+        log(`  変更箇所 ${state.vis.pairs[i].clusters.length} か所／線の一致 ${Math.round(state.vis.pairs[i].ratio * 100)}%`);
+      }
+    }
+    state.tab = state.vis.pairs.length ? 'vis' : firstPdf ? 'view' : 'qty';
     renderResults();
     setStatus(R.errors.length ? `完了（${R.errors.length} 件のファイルでエラー。ログを確認してください）` : '完了しました。');
   } catch (e) {
@@ -133,6 +146,12 @@ function renderResults() {
     tiles.push({ tab: 'impact', k: '⑤改訂で計算書の要修正', v: fix, unit: '箇所', s: `要確認 ${counts(R.rev.impacts, i => i.status === I_CHECK)} / 寸法の変更 ${counts(R.rev.changes, c => ![R_REF, R_TABLE].includes(c.status))} 件`, tone: fix ? 'rev' : 'ok' });
     tiles.push({ tab: 'tchg', k: '⑥数量表の変更が未反映', v: tOld, unit: '行', s: `数量表の変更 ${R.rev.tableChanges.length} 行`, tone: tOld ? 'rev' : 'ok' });
   }
+  if (state.vis.pairs.length) {
+    const done = state.vis.pairs.filter(p => p.done);
+    const n = done.reduce((a, p) => a + p.clusters.length, 0);
+    tiles.unshift({ tab: 'vis', k: '⑦見た目の変更箇所', v: done.length ? n : '—', unit: done.length ? 'か所' : '',
+      s: done.length === state.vis.pairs.length ? `${state.vis.pairs.length} ページを比較` : `${done.length} / ${state.vis.pairs.length} ページ比較済み`, tone: n ? 'rev' : 'ok' });
+  }
   $('#tiles').replaceChildren(...tiles.map(t => h('button', { class: `tile tone-${t.tone}`, onclick: () => setTab(t.tab) },
     h('span', { class: 'k' }, t.k), h('span', { class: 'v' }, t.v, h('small', {}, t.unit)), h('span', { class: 's' }, t.s))));
   renderDownloads();
@@ -141,12 +160,16 @@ function renderResults() {
 
 const TABS = () => {
   const R = state.R;
-  const t = [
+  const t = [];
+  if (state.vis.pairs.length) {
+    const done = state.vis.pairs.filter(p => p.done);
+    t.push({ id: 'vis', label: '⑦見た目の比較', n: done.length ? done.reduce((a, p) => a + p.clusters.length, 0) : undefined });
+  }
+  t.push(
     { id: 'view', label: '図面ビュー' },
     { id: 'qty', label: '①数量表照合', n: counts(R.qtyResults, m => isIssue(m.status)) },
     { id: 'dim', label: '②寸法照合', n: counts(R.dimResults, m => isIssue(m.status)) },
-    { id: 'check', label: '③計算式検算', n: counts(R.checks, c => c.ok === false) },
-  ];
+    { id: 'check', label: '③計算式検算', n: counts(R.checks, c => c.ok === false) });
   if (R.rev) {
     t.push({ id: 'rev', label: '④改訂差分', n: counts(R.rev.changes, c => isIssue(c.status)) });
     t.push({ id: 'impact', label: '⑤計算書への影響', n: R.rev.impacts.length });
@@ -165,6 +188,7 @@ function renderTabs() {
   const panel = $('#panel');
   panel.replaceChildren();
   if (state.tab === 'view') return renderViewer(panel);
+  if (state.tab === 'vis') return renderVisual(panel);
   const def = tableDefs()[state.tab];
   if (!def) return;
   const all = def.rows;
@@ -336,6 +360,226 @@ function setupTip() {
   window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { if (state.tab === 'view' && state.viewer.zoom === 'fit') drawViewer(); }, 200); });
 }
 
+// ---------------------------------------------------------------- ⑦ 見た目の比較（新旧の重ね合わせ）
+const VIS_MODES = [['diff', '色分け'], ['focus', '違いだけ強調'], ['new', '新図面'], ['old', '改訂前']];
+
+function visPair() { return state.vis.pairs[state.vis.idx]; }
+
+async function runVisual(fn) {
+  const vs = state.vis;
+  if (vs.busy) return;
+  vs.busy = true;
+  renderTabs();
+  try { await sleep(30); await fn(); }
+  catch (e) { console.error(e); setStatus('見た目の比較に失敗しました: ' + (e.message || e), true); }
+  vs.busy = false;
+  renderResults();
+}
+
+function renderVisual(panel) {
+  const vs = state.vis, p = visPair();
+  if (!p) { panel.append(h('p', { class: 'empty' }, '比較する新旧のページがありません。')); return; }
+  const pairSel = h('select', { id: 'vis-pair', 'aria-label': '比較するページ', onchange: e => { vs.idx = +e.target.value; vs.sel = null; vs.zoom = 'fit'; if (!visPair().done) runVisual(() => computeVisual(visPair(), { tol: vs.tol })); else renderTabs(); } },
+    vs.pairs.map((q, i) => h('option', { value: i, selected: i === vs.idx }, `${q.label}${q.done ? `（${q.clusters.length} か所）` : ''}`)));
+  const modeBtns = h('span', { class: 'seg', role: 'group', 'aria-label': '表示' }, VIS_MODES.map(([k, lbl]) =>
+    h('button', { class: 'btn small' + (vs.mode === k ? ' on' : ''), 'aria-pressed': vs.mode === k ? 'true' : 'false', onclick: () => { vs.mode = k; drawVisual(); renderVisModeButtons(); } }, lbl)));
+  const tolSel = h('select', { id: 'vis-tol', 'aria-label': '許容するずれ', onchange: e => { vs.tol = +e.target.value; for (const q of vs.pairs) q.done = false; runVisual(() => computeVisual(p, { tol: vs.tol })); } },
+    [1, 2, 3, 5].map(t => h('option', { value: t, selected: t === vs.tol }, `ずれ ${t}px まで同じとみなす`)));
+  const nudge = (dx, dy) => runVisual(async () => { p.T = Object.assign({}, p.T, { tx: p.T.tx + dx, ty: p.T.ty + dy }); await computeVisual(p, { tol: vs.tol }); });
+  panel.append(
+    h('div', { class: 'vtools' }, pairSel,
+      h('button', { class: 'btn small', disabled: vs.busy || vs.pairs.every(q => q.done), onclick: () => runVisual(async () => {
+        for (const q of vs.pairs) if (!q.done) { setStatus('比較中: ' + q.label); await computeVisual(q, { tol: vs.tol }); }
+        setStatus('すべてのページを比較しました。');
+      }) }, 'すべてのページを比較'),
+      modeBtns, tolSel),
+    h('div', { class: 'vtools' },
+      h('button', { class: 'btn small' + (vs.sel ? ' on' : ''), disabled: vs.busy || !p.done, onclick: () => { vs.sel = vs.sel ? null : { step: 'rect' }; renderTabs(); } },
+        vs.sel ? '部分合わせをやめる' : '範囲を選んで合わせる（部分比較）'),
+      h('span', { class: 'grp', 'aria-label': '改訂前の図面を動かす' }, '改訂前をずらす',
+        ...[['←', -1, 0], ['↑', 0, -1], ['↓', 0, 1], ['→', 1, 0]].map(([l, dx, dy]) =>
+          h('button', { class: 'btn small', disabled: vs.busy || !p.done, title: 'Shift を押しながらで 10px', onclick: e => nudge(dx * (e.shiftKey ? 10 : 1), dy * (e.shiftKey ? 10 : 1)) }, l))),
+      h('button', { class: 'btn small', disabled: vs.busy || !p.done, onclick: () => runVisual(() => { p.regions = []; return computeVisual(p, { tol: vs.tol, realign: true }); }) }, '自動で合わせ直す'),
+      h('span', { class: 'grp' }, h('button', { class: 'btn small', onclick: () => { vs.zoom = 'fit'; drawVisual(); } }, '幅に合わせる'),
+        h('button', { class: 'btn small', 'aria-label': '縮小', onclick: () => { vs.zoom = (vs.lastScale || 0.3) / 1.5; drawVisual(); } }, '−'),
+        h('button', { class: 'btn small', 'aria-label': '拡大', onclick: () => { vs.zoom = (vs.lastScale || 0.3) * 1.5; drawVisual(); } }, '＋'))),
+    h('div', { class: 'legend' },
+      h('span', {}, h('i', { class: 'sq', style: 'background:rgb(230,20,20)' }), '改訂前だけにある線（消えた）'),
+      h('span', {}, h('i', { class: 'sq', style: 'background:rgb(0,90,255)' }), '新図面だけにある線（増えた）'),
+      h('span', {}, h('i', { class: 'sq', style: 'background:rgb(110,116,124)' }), '共通の線'),
+      h('span', { class: 'tone-warn' }, h('i'), '変更箇所（番号）')),
+    h('p', { class: 'visinfo', id: 'vis-info' }),
+    h('div', { class: 'visgrid' },
+      h('div', { class: 'vislist', id: 'vis-list' }),
+      h('div', { class: 'stage', id: 'vstage' }, h('div', { class: 'sheet', id: 'vsheet' }, h('canvas', { id: 'vcv' }), h('div', { class: 'marks', id: 'vov' })))));
+  if (vs.busy || !p.done) {
+    $('#vis-info').replaceChildren(h('span', { class: 'spin' }), ' 図面を重ねて比べています…（大きな図面は数十秒かかります）');
+    if (!vs.busy && !p.done) runVisual(() => computeVisual(p, { tol: vs.tol }));
+    return;
+  }
+  renderVisInfo();
+  renderVisList();
+  drawVisual();
+}
+
+function renderVisModeButtons() {
+  document.querySelectorAll('.seg .btn').forEach((b, i) => {
+    const on = VIS_MODES[i][0] === state.vis.mode;
+    b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+
+function renderVisInfo() {
+  const p = visPair(), el = $('#vis-info');
+  if (!el || !p || !p.done) return;
+  const T = p.T, deg = T.th * 180 / Math.PI;
+  const parts = [`位置合わせ：倍率 ${T.s.toFixed(4)}・回転 ${deg.toFixed(2)}°・移動 (${Math.round(T.tx)}, ${Math.round(T.ty)}) px`,
+    `線の一致 ${Math.round(p.ratio * 100)}%`, `変更箇所 ${p.clusters.length} か所`];
+  if (p.regions.length) parts.push(`部分合わせ ${p.regions.length} 範囲`);
+  const kids = [parts.join('／')];
+  if (p.ratio < 0.6) kids.push(h('b', { class: 'warnline' }, ' 位置合わせがずれている可能性があります。「改訂前をずらす」か「範囲を選んで合わせる」で調整してください。'));
+  if (state.vis.sel) kids.push(h('b', { class: 'selhint' }, state.vis.sel.step === 'rect'
+    ? ' 合わせたい範囲を図面の上でドラッグして囲んでください（Esc でやめる）'
+    : ' 赤い範囲を、新図面の同じものがある位置の近くまでドラッグして離すと、自動で吸着します'));
+  el.replaceChildren(...kids);
+}
+
+function renderVisList() {
+  const p = visPair(), box = $('#vis-list');
+  if (!box || !p) return;
+  const mm = v => { const r = pxToMm(p, v); return r === null ? `${Math.round(v)}px` : `${Math.round(r)}mm`; };
+  box.replaceChildren(
+    h('b', {}, `変更箇所 ${p.clusters.length} か所`),
+    p.clusters.length ? h('ol', {}, p.clusters.map(c => h('li', {},
+      h('button', { class: 'linklike', onclick: () => zoomToBox(c.box) },
+        h('span', { class: 'no' }, c.no), ` ${c.kind}`, h('small', {}, ` 左から${mm(c.box[0])}・上から${mm(c.box[1])}`))))) : h('p', { class: 'empty' }, '違いは見つかりませんでした。'),
+    p.regions.length ? h('b', {}, '部分合わせした範囲') : '',
+    p.regions.length ? h('ol', {}, p.regions.map((rg, i) => h('li', {},
+      `範囲 ${i + 1}（移動 ${Math.round(regionDst(rg, p.T)[0] - rg.src[0])}, ${Math.round(regionDst(rg, p.T)[1] - rg.src[1])} px）`,
+      h('button', { class: 'x', title: '部分合わせを取り消す', 'aria-label': `範囲 ${i + 1} の部分合わせを取り消す`,
+        onclick: () => runVisual(() => { p.regions.splice(i, 1); return computeVisual(p, { tol: state.vis.tol }); }) }, '×')))) : '');
+}
+
+function drawVisual() {
+  const vs = state.vis, p = visPair();
+  const stage = $('#vstage'), cv = $('#vcv');
+  if (!stage || !cv || !p || !p.done) return;
+  const { w, h: hh } = p.v;
+  if (cv.width !== w || cv.height !== hh) { cv.width = w; cv.height = hh; }
+  const scale = vs.zoom === 'fit' ? Math.max(0.05, (stage.clientWidth - 26) / w) : Math.min(4, Math.max(0.05, vs.zoom));
+  vs.lastScale = scale;
+  cv.getContext('2d').putImageData(paintVisual(displayMasks(p, scale), vs.mode), 0, 0);
+  const W = w * scale, H = hh * scale;
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  const sheet = $('#vsheet');
+  sheet.style.width = W + 'px'; sheet.style.height = H + 'px';
+  // 前回の操作のイベントが残らないよう、重ね用の層は毎回作り直す
+  const old = $('#vov'), ov = old.cloneNode(false);
+  old.replaceWith(ov);
+  ov.className = 'marks' + (vs.sel ? ' selecting' : '');
+  ov.replaceChildren(...p.clusters.map(c => {
+    const [x0, y0, x1, y1] = c.box, pad = 4;
+    const el = h('div', { class: 'vbox', style: `left:${x0 * scale - pad}px;top:${y0 * scale - pad}px;width:${(x1 - x0) * scale + pad * 2}px;height:${(y1 - y0) * scale + pad * 2}px` },
+      h('span', {}, c.no));
+    el.addEventListener('click', () => zoomToBox(c.box));
+    return el;
+  }));
+  setupSelection(ov, p, scale);
+}
+
+// 縮小表示では細い線が消えてしまうので、表示用に太らせた差分を使う（判定には影響しない）
+function displayMasks(p, scale) {
+  const r = scale < 0.9 ? Math.min(4, Math.round(0.9 / scale)) : 0;
+  if (!r) return p.v;
+  if (p.disp && p.disp.r === r && p.disp.v === p.v) return p.disp.masks;
+  const { w, h } = p.v;
+  const grow = (m, rr) => { const dt = distTransform(m, w, h), t = rr * 3, out = new Uint8Array(m.length); for (let i = 0; i < m.length; i++) out[i] = dt[i] <= t ? 1 : 0; return out; };
+  const masks = Object.assign({}, p.v, { del: grow(p.v.del, r), add: grow(p.v.add, r) });
+  if (scale < 0.45) { masks.newM = grow(p.v.newM, 1); masks.oldW = grow(p.v.oldW, 1); }
+  p.disp = { r, v: p.v, masks };
+  return masks;
+}
+
+function zoomToBox(box) {
+  const vs = state.vis, stage = $('#vstage');
+  if (!stage) return;
+  const bw = Math.max(60, box[2] - box[0]), bh = Math.max(60, box[3] - box[1]);
+  vs.zoom = Math.min(4, Math.max(0.15, Math.min((stage.clientWidth - 40) / (bw * 1.8), (stage.clientHeight - 40) / (bh * 1.8))));
+  drawVisual();
+  const s = vs.lastScale;
+  stage.scrollTo({ left: (box[0] + bw / 2) * s - stage.clientWidth / 2 + 12, top: (box[1] + bh / 2) * s - stage.clientHeight / 2 + 12, behavior: 'smooth' });
+}
+
+// 部分合わせ：範囲を囲む → 赤い範囲をドラッグ → 離すと吸着
+function setupSelection(ov, p, scale) {
+  const vs = state.vis;
+  if (!vs.sel) return;
+  const toImg = e => { const r = ov.getBoundingClientRect(); return [(e.clientX - r.left) / scale, (e.clientY - r.top) / scale]; };
+  if (vs.sel.step === 'rect') {
+    let start = null, box = null;
+    ov.addEventListener('pointerdown', e => {
+      if (e.target.closest('.vbox')) return;
+      start = toImg(e); ov.setPointerCapture(e.pointerId);
+      box = h('div', { class: 'selrect' }); ov.append(box);
+    });
+    ov.addEventListener('pointermove', e => {
+      if (!start) return;
+      const q = toImg(e);
+      const x0 = Math.min(start[0], q[0]), y0 = Math.min(start[1], q[1]);
+      box.style.cssText = `left:${x0 * scale}px;top:${y0 * scale}px;width:${Math.abs(q[0] - start[0]) * scale}px;height:${Math.abs(q[1] - start[1]) * scale}px`;
+    });
+    ov.addEventListener('pointerup', e => {
+      if (!start) return;
+      const q = toImg(e);
+      const r = [Math.min(start[0], q[0]), Math.min(start[1], q[1]), Math.max(start[0], q[0]), Math.max(start[1], q[1])];
+      start = null;
+      if (r[2] - r[0] < 12 || r[3] - r[1] < 12) { box.remove(); return; }
+      vs.sel = { step: 'drag', rect: r };
+      drawVisual(); renderVisInfo();
+    });
+    return;
+  }
+  // 赤い範囲（改訂前の線）を作ってドラッグ
+  const r = vs.sel.rect, rw = Math.ceil(r[2] - r[0]), rh = Math.ceil(r[3] - r[1]);
+  const fl = document.createElement('canvas');
+  fl.width = rw; fl.height = rh;
+  const ctx = fl.getContext('2d'), img = ctx.createImageData(rw, rh);
+  for (let y = 0; y < rh; y++) for (let x = 0; x < rw; x++) {
+    const sx = Math.round(r[0] + x), sy = Math.round(r[1] + y);
+    if (sx < 0 || sy < 0 || sx >= p.v.w || sy >= p.v.h || !p.v.oldW[sy * p.v.w + sx]) continue;
+    const j = (y * rw + x) * 4;
+    img.data[j] = 230; img.data[j + 1] = 20; img.data[j + 2] = 20; img.data[j + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  const holder = h('div', { class: 'floater', style: `left:${r[0] * scale}px;top:${r[1] * scale}px;width:${rw * scale}px;height:${rh * scale}px` });
+  fl.style.width = '100%'; fl.style.height = '100%';
+  holder.append(fl);
+  ov.append(holder);
+  let start = null, d = [0, 0];
+  holder.addEventListener('pointerdown', e => { start = toImg(e); holder.setPointerCapture(e.pointerId); e.preventDefault(); e.stopPropagation(); });
+  holder.addEventListener('pointermove', e => {
+    if (!start) return;
+    const q = toImg(e);
+    d = [q[0] - start[0], q[1] - start[1]];
+    holder.style.transform = `translate(${d[0] * scale}px, ${d[1] * scale}px)`;
+  });
+  holder.addEventListener('pointerup', () => {
+    if (!start) return;
+    start = null;
+    vs.sel = null;
+    runVisual(async () => {
+      const rg = snapRegion(p, r, d[0], d[1], 40 / scale);   // 画面で約40px以内を探す
+      if (!rg) { setStatus('選んだ範囲に改訂前の線がありません。', true); return; }
+      await computeVisual(p, { tol: vs.tol });
+      setStatus('範囲を吸着させて比べ直しました。');
+    });
+  });
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && state.vis.sel) { state.vis.sel = null; renderTabs(); }
+});
+
 // ---------------------------------------------------------------- ダウンロード
 function saveBlob(bytes, name, type) {
   const url = URL.createObjectURL(new Blob([bytes], { type }));
@@ -347,7 +591,11 @@ const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.s
 
 function outputJobs() {
   const R = state.R;
-  const jobs = [{ name: '照合結果.xlsx', type: XLSX_TYPE, make: () => makeReportXlsx(R) }];
+  const jobs = [{ name: '照合結果.xlsx', type: XLSX_TYPE, fresh: true, make: () => makeReportXlsx(R) }];
+  if (state.vis.pairs.length) {
+    jobs.push({ name: '新旧比較_見た目.pdf', type: 'application/pdf', fresh: true,
+      make: () => visualPdf(state.vis.pairs, m => setStatus(m)) });
+  }
   for (const [doc, marks] of R.marks) {
     if (doc.kind !== 'pdf') continue;
     const suffix = doc.role === 'o' ? '_改訂前_差分マーク.pdf' : '_照合マーク.pdf';
@@ -362,7 +610,7 @@ function outputJobs() {
 }
 
 async function produce(job) {
-  if (!state.outputs.has(job.name)) state.outputs.set(job.name, await job.make());
+  if (job.fresh || !state.outputs.has(job.name)) state.outputs.set(job.name, await job.make());
   return state.outputs.get(job.name);
 }
 
@@ -419,5 +667,5 @@ function boot() {
   loadSample();
 }
 
-window.ZC = { state, runCheck, defaultOptions, analyzeDrawing, analyzeCalc, readAny, matchDims, findFormulas, findNumbers, makeReportXlsx, markPdf, markCalcExcel, outputJobs, produce };
+window.ZC = { state, runCheck, computeVisual, snapRegion, visualPdf, defaultOptions, analyzeDrawing, analyzeCalc, readAny, matchDims, findFormulas, findNumbers, makeReportXlsx, markPdf, markCalcExcel, outputJobs, produce };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();

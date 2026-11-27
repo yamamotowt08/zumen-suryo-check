@@ -133,6 +133,24 @@ async function makeReportXlsx(R) {
     for (const n of R.rev.notes) wsP.addRow(['※' + n]);
   }
 
+  const vp = (R.visualPairs || []);
+  if (vp.length) {
+    const rows = [];
+    for (const p of vp) {
+      if (!p.done) { rows.push([p.label, '未比較（ツールの「⑦見た目の比較」で比較してください）', '', '', '', '', '', '']); continue; }
+      const mm = v => { const r = pxToMm(p, v); return r === null ? `${Math.round(v)}px` : `${Math.round(r)}`; };
+      const head = `倍率 ${p.T.s.toFixed(4)}・回転 ${(p.T.th * 180 / Math.PI).toFixed(2)}°・線の一致 ${Math.round(p.ratio * 100)}%` + (p.regions.length ? `・部分合わせ ${p.regions.length}` : '');
+      if (!p.clusters.length) rows.push([p.label, head, '', '違いなし', '', '', '', '']);
+      for (const c of p.clusters) {
+        rows.push([p.label, head, c.no, c.kind, mm(c.box[0]), mm(c.box[1]), mm(c.box[2] - c.box[0]), mm(c.box[3] - c.box[1])]);
+      }
+    }
+    const wsV = wb.addWorksheet('⑦見た目の比較');
+    sheetTable(wsV, ['比較したページ', '位置合わせ', '番号', '種類', '左から(mm)', '上から(mm)', '幅(mm)', '高さ(mm)'], rows, [60, 44, 6, 8, 10, 10, 9, 9]);
+    wsV.addRow([]);
+    wsV.addRow(['※位置は新図面の左上からの距離です。種類：削除＝改訂前だけにある線、追加＝新図面だけにある線、変更＝両方']);
+  }
+
   const wsU = wb.addWorksheet('計算書のみの数量');
   sheetTable(wsU, ['No', '計算書ファイル', '位置', '名称', '単位', '数量', '区分'],
     R.unmatched.map((c, i) => [i + 1, c.loc.file, c.loc.where(), c.name, c.unit, fmtNum(c.qty, c.decimals), c.isTotal ? '小計・合計' : '']),
