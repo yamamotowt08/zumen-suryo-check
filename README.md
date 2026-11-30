@@ -10,7 +10,8 @@
 |---|---|---|
 | **ブラウザ版** | **https://yamamotowt08.github.io/zumen-suryo-check/ を開くだけ**。ファイルを入れるとブラウザの中で照合し、結果を保存できます。ファイルはどこにも送信されません | exe を実行できないPC、Mac、まず試したいとき |
 | ブラウザ版（オフライン） | [Releases](https://github.com/yamamotowt08/zumen-suryo-check/releases/latest) の `ZumenSuryoCheck.html` を保存してダブルクリック | インターネットにつながらないPC |
-| exe 版 | [Releases](https://github.com/yamamotowt08/zumen-suryo-check/releases/latest) の `ZumenSuryoCheck.exe` をダブルクリック（Windows・インストール不要） | **DocuWorks 文書**を読むとき |
+| exe 版 | [Releases](https://github.com/yamamotowt08/zumen-suryo-check/releases/latest) の `ZumenSuryoCheck.exe` をダブルクリック（Windows・インストール不要）。exe のダウンロードが止められる場合は `ZumenSuryoCheck.zip` を保存し、右クリック →「すべて展開」してから使う | **DocuWorks 文書**を読むとき |
+| Linux（Ubuntu など） | `sudo apt install python3-tk` を1回実行し、このフォルダの `起動.sh` を実行（初回は必要なライブラリを自動で入れます） | exe を使えない Linux のパソコンで、exe 版と同じ画面を使いたいとき |
 
 ブラウザ版は開くとサンプル（擁壁工の改訂例）の照合結果が表示されます。**図面ビュー**では図面の上に照合結果の色枠が重なり、枠にカーソルを合わせると計算書のどこと照合したかが出ます。表の行をクリックすると図面上の位置に移動します。
 

@@ -82,16 +82,30 @@ jobs:
       - name: ブラウザ版を添付
         run: cp docs/index.html out/ZumenSuryoCheck.html
 
+      # exe のダウンロードやメール添付が止められる環境向けに、zip にもまとめる
+      - name: zip にまとめる
+        run: |
+          python3 - <<'PY'
+          import os, zipfile
+          with zipfile.ZipFile('out/ZumenSuryoCheck.zip', 'w', zipfile.ZIP_DEFLATED) as z:
+              for f in ('ZumenSuryoCheck.exe', 'ZumenSuryoCheck_32bit.exe'):
+                  if os.path.exists('out/' + f):
+                      z.write('out/' + f, f)
+              z.write('release/README.txt', 'README.txt')
+          PY
+
       - uses: softprops/action-gh-release@v2
         with:
           files: |
             out/*.exe
+            out/*.zip
             out/*.html
           body: |
             ## ダウンロード
             - **ブラウザ版**：https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/ を開くだけで使えます。`ZumenSuryoCheck.html` を保存すればオフラインでも使えます（ダブルクリックで開く）
             - **ZumenSuryoCheck.exe** … Windows 用（64bit）。DocuWorks 文書を読むときはこちら
             - **ZumenSuryoCheck_32bit.exe** … DocuWorks 文書で「xdwapi.dll を読み込めません」と出る場合はこちら
+            - **ZumenSuryoCheck.zip** … 上の2つの exe と説明（README.txt）をまとめた zip。exe のダウンロードやメール添付が止められる場合はこちら（右クリック →「すべて展開」してから使ってください）
 
             インストール不要です。ダウンロードしてダブルクリックで起動します。
             初回起動時に「Windows によって PC が保護されました」と表示された場合は、「詳細情報」→「実行」を押してください（署名の無い exe のため表示されます）。
