@@ -28,7 +28,8 @@ function evCalc(c, note = '') {
            cells: c.rowCells || [], text: rowText(c), chain: traceChain(c), note };
 }
 const chainRows = (c, acc = new Set()) => { if (!c || acc.has(c)) return acc; acc.add(c); (c.refs || []).forEach(r => chainRows(r, acc)); return acc; };
-const cellKey = l => l ? `${l.doc.id}|${l.sheet || ''}|${l.cell || ''}|${l.page || ''}` : '';
+// セル（PDF は文字の範囲）を表すキー。PDF でページだけで比べると、同じページの別の行まで同じセルとみなしてしまう
+const cellKey = l => l ? `${l.doc.id}|${l.sheet || ''}|${l.cell || ''}|${l.page || ''}|${l.bbox ? l.bbox.map(v => v.toFixed(1)).join(',') : ''}` : '';
 
 // ---------------------------------------------------------------- 原因の候補
 // 図面の中で計算書の値に近い寸法（mm→m 等の換算込み）

@@ -137,6 +137,8 @@ class SourceDoc:
     sheets: List[Sheet] = field(default_factory=list)       # excel
     warnings: List[str] = field(default_factory=list)
     workbook: object = None         # excel: 参照解決用
+    segments: list = field(default_factory=list)   # pdf: ページごとの罫線 {'h': [(x0, x1, y)], 'v': [(y0, y1, x)]}
+    calc_structure: Optional[dict] = None
 
     @property
     def file(self):
@@ -144,7 +146,7 @@ class SourceDoc:
         return os.path.basename(self.path)
 
 
-@dataclass
+@dataclass(eq=False)
 class QtyRow:
     """数量表・計算書の「名称・単位・数量」の1行。"""
     name: str
@@ -156,6 +158,19 @@ class QtyRow:
     role: str                       # 'drawing' / 'calc'
     is_total: bool = False
     key: str = ''
+    parts: list = None              # 名称の欄 [{'role', 'text', 'label'}]
+    row_cells: list = None          # 行のセル [(見出し, 文字列)]（根拠の表示用）
+    row_box: Optional[Tuple[float, float, float, float]] = None   # PDF: 行全体の範囲
+    formula_text: str = ''
+    formula_loc: Optional[Loc] = None
+    xcell: object = None
+    sheet: Optional[str] = None
+    row_no: Optional[int] = None
+    page: Optional[int] = None
+    line_no: Optional[int] = None
+    tier: str = 'unknown'           # 計算書：'final'（総括）/ 'detail'（途中の計算）/ 'unknown'
+    refs: list = field(default_factory=list, repr=False)     # この行の数式が参照する数量行
+    ref_by: list = field(default_factory=list, repr=False)   # この行を参照する数量行
 
     def __post_init__(self):
         from .textutil import name_key
@@ -189,6 +204,7 @@ class CalcDim:
     origin: str                     # 'text' / 'excel-const' / 'excel-ref' / 'header-col'
     unit: str = ''
     excluded: bool = False
+    formula_cell: Optional[Loc] = None   # 計算式のセル（根拠の表示用）
 
 
 @dataclass
@@ -201,3 +217,4 @@ class FormulaCheck:
     stated: Optional[float]
     stated_decimals: int
     ok: Optional[bool]
+    formula_loc: Optional[Loc] = None

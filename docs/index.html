@@ -305,7 +305,7 @@ textarea#opt-syn { width: min(40em, 100%); font: 12px/1.5 var(--font-data); bord
       <h1>図面・数量計算書 整合チェック</h1>
     </div>
     <dl class="tb-meta">
-      <div><dt>版</dt><dd>ブラウザ版 v1.4.0</dd></div>
+      <div><dt>版</dt><dd>ブラウザ版 v1.5.0</dd></div>
       <div><dt>処理</dt><dd>このPCの中だけ</dd></div>
       <div><dt>対応</dt><dd>PDF・Excel・CSV</dd></div>
       <div><dt>説明</dt><dd><a href="https://yamamotowt08.github.io/zumen-suryo-check/guide.html" target="_blank" rel="noopener">使い方を見る</a></dd></div>
@@ -3285,7 +3285,8 @@ function evCalc(c, note = '') {
            cells: c.rowCells || [], text: rowText(c), chain: traceChain(c), note };
 }
 const chainRows = (c, acc = new Set()) => { if (!c || acc.has(c)) return acc; acc.add(c); (c.refs || []).forEach(r => chainRows(r, acc)); return acc; };
-const cellKey = l => l ? `${l.doc.id}|${l.sheet || ''}|${l.cell || ''}|${l.page || ''}` : '';
+// セル（PDF は文字の範囲）を表すキー。PDF でページだけで比べると、同じページの別の行まで同じセルとみなしてしまう
+const cellKey = l => l ? `${l.doc.id}|${l.sheet || ''}|${l.cell || ''}|${l.page || ''}|${l.bbox ? l.bbox.map(v => v.toFixed(1)).join(',') : ''}` : '';
 
 // ---------------------------------------------------------------- 原因の候補
 // 図面の中で計算書の値に近い寸法（mm→m 等の換算込み）
@@ -3512,7 +3513,7 @@ async function evidenceCrop(ev, maxW = 520) {
 
 // ---- runner.js
 // ============================================================ runner：照合の全体の流れ・判定の色・マーク
-const VERSION = '1.4.0';
+const VERSION = '1.5.0';
 
 // 判定の色分け（Excel 塗り, 文字色, PDF 枠色, 重要度）
 const TONES = {

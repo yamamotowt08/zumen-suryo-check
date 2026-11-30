@@ -36,7 +36,7 @@ python -m pip install -r requirements.txt pyinstaller
 if errorlevel 1 goto :fail
 
 echo [3/3] exe ÇçÏê¨ÇµÇƒÇ¢Ç‹Ç∑...
-pyinstaller --noconfirm --clean --onefile --windowed --name ZumenSuryoCheck --collect-all tkinterdnd2 app.py
+pyinstaller --noconfirm --clean --onefile --windowed --name ZumenSuryoCheck --collect-all tkinterdnd2 --hidden-import core.visual app.py
 if errorlevel 1 goto :fail
 
 echo.

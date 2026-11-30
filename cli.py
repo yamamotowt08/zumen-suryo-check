@@ -30,12 +30,18 @@ def main(argv=None):
     ap.add_argument('--exclude', default='3.14,3.1416,3.14159', help='寸法照合から除外する値（カンマ区切り）')
     ap.add_argument('--hidden', action='store_true', help='非表示シートも対象にする')
     ap.add_argument('--no-mark', action='store_true', help='マーク付きPDF・色分けExcelを出力しない')
+    ap.add_argument('--no-visual', action='store_true', help='見た目の比較（新旧図面の重ね合わせ）を行わない')
+    ap.add_argument('--synonyms', default=None, help='表記ゆれの辞書ファイル（UTF-8。1行に「代表 = 別表記, 別表記」）')
     a = ap.parse_args(argv)
 
+    syn = None
+    if a.synonyms:
+        with open(a.synonyms, encoding='utf-8-sig') as f:
+            syn = f.read()
     opt = Options(use_cm=a.cm, allow_round=not a.no_round, include_hidden_sheets=a.hidden,
-                  exclude_values=[float(x) for x in a.exclude.split(',') if x.strip()])
+                  exclude_values=[float(x) for x in a.exclude.split(',') if x.strip()], synonyms=syn)
     out = a.out or os.path.dirname(os.path.abspath(a.calc[0]))
-    res = run_check(a.drawing, a.calc, out, opt, mark=not a.no_mark, old_drawings=a.old)
+    res = run_check(a.drawing, a.calc, out, opt, mark=not a.no_mark, old_drawings=a.old, visual=not a.no_visual)
     return 1 if res.errors else 0
 
 

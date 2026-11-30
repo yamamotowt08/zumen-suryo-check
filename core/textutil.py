@@ -48,6 +48,8 @@ UNIT_ALIASES = {
     '孔': '孔', '穴': '穴', '区画': '区画', '箱': '箱', '缶': '缶',
     'l': 'L', 'L': 'L', 'kl': 'kL', 'kL': 'kL',
     '空m3': '空m3', '掛m2': '掛m2', '延m': '延m',
+    '立米': 'm3', '立方メートル': 'm3', '平米': 'm2', '平方メートル': 'm2', 'メートル': 'm',
+    'M': 'm', 'M2': 'm2', 'M3': 'm3', 'MM': 'mm', 'CM': 'cm', 'KM': 'km', 'KG': 'kg',
 }
 LENGTH_SCALE = {'mm': 1000.0, 'cm': 100.0, 'm': 1.0, 'km': 0.001, '延m': 1.0}
 
@@ -100,17 +102,25 @@ def decimals_of_float(v, maxd=6):
 
 
 def parse_number(s):
-    """文字列全体が数値（単位付き可）なら (value, raw, decimals, unit) を返す。"""
+    """文字列全体が数値（単位付き可）なら (value, raw, decimals, unit) を返す。
+    「△12.5」「▲12.5」は負、「(12.5)」「12.5※」「12.5*」も読む。"""
     t = nospace(s)
     if not t:
         return None
+    sign = 1
+    t = re.sub(r'(?:[※*†‡]|注\d*)+$', '', re.sub(r'^[(]([^()]+)[)]$', r'\1', t))
+    if t[:1] in ('△', '▲'):
+        sign = -1
+        t = t[1:]
     if NUM_FULL_RE.match(t):
+        if t[0] == '-':
+            sign = -sign
         raw = t.lstrip('+-')
-        return num_value(raw), raw, decimals_of(raw), ''
+        return sign * num_value(raw), ('-' if sign < 0 else '') + raw, decimals_of(raw), ''
     m = NUM_UNIT_FULL_RE.match(t)
     if m:
         raw = m.group(1)
-        return num_value(raw), raw, decimals_of(raw), UNIT_ALIASES[m.group(2)]
+        return sign * num_value(raw), ('-' if sign < 0 else '') + raw, decimals_of(raw), UNIT_ALIASES[m.group(2)]
     return None
 
 

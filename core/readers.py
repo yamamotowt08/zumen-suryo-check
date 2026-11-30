@@ -94,6 +94,58 @@ def _page_words(page, pno):
     return words
 
 
+def _page_segments(page):
+    """ページの罫線（水平線・垂直線）。表のマス目の読み取りに使う。"""
+    h, v = [], []
+
+    def push(x0, y0, x1, y1):
+        if abs(y1 - y0) < 0.8 and abs(x1 - x0) >= 3:
+            h.append((min(x0, x1), max(x0, x1), (y0 + y1) / 2))
+        elif abs(x1 - x0) < 0.8 and abs(y1 - y0) >= 3:
+            v.append((min(y0, y1), max(y0, y1), (x0 + x1) / 2))
+
+    try:
+        paths = page.get_drawings()
+    except Exception:
+        return {'h': h, 'v': v}
+    for p in paths:
+        start = cur = None
+        for it in p.get('items', ()):
+            op = it[0]
+            if op == 'l':
+                a, b = it[1], it[2]
+                if cur is None or abs(cur.x - a.x) > 0.01 or abs(cur.y - a.y) > 0.01:
+                    start = a
+                push(a.x, a.y, b.x, b.y)
+                cur = b
+            elif op == 're':
+                r = it[1]
+                if r.width < 1.5:                 # 細い塗りの矩形も線として扱う
+                    push((r.x0 + r.x1) / 2, r.y0, (r.x0 + r.x1) / 2, r.y1)
+                elif r.height < 1.5:
+                    push(r.x0, (r.y0 + r.y1) / 2, r.x1, (r.y0 + r.y1) / 2)
+                else:
+                    push(r.x0, r.y0, r.x1, r.y0)
+                    push(r.x1, r.y0, r.x1, r.y1)
+                    push(r.x1, r.y1, r.x0, r.y1)
+                    push(r.x0, r.y1, r.x0, r.y0)
+                start = cur = None
+            elif op == 'qu':
+                q = it[1]
+                for a, b in ((q.ul, q.ur), (q.ur, q.lr), (q.lr, q.ll), (q.ll, q.ul)):
+                    push(a.x, a.y, b.x, b.y)
+                start = cur = None
+            elif op == 'c':
+                if cur is None:
+                    start = it[1]
+                cur = it[4]
+        if p.get('closePath') and start is not None and cur is not None:
+            push(cur.x, cur.y, start.x, start.y)
+        if len(h) + len(v) > 300000:
+            break
+    return {'h': h, 'v': v}
+
+
 def read_pdf(path):
     import pymupdf
     doc = SourceDoc(path=path, kind='pdf')
@@ -109,6 +161,7 @@ def read_pdf(path):
                 else:
                     doc.warnings.append('p.%d: 文字情報がありません（CADのSHXフォント等で文字が線に変換されている可能性）' % pno)
             doc.pages.append(cluster_lines(words, pno))
+            doc.segments.append(_page_segments(page) if words else {'h': [], 'v': []})
     return doc
 
 

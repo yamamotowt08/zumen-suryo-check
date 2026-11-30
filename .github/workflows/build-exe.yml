@@ -36,13 +36,15 @@ jobs:
           python -m pip install -r requirements.txt pyinstaller
 
       - name: Test
-        run: python tests/test_samples.py
+        run: |
+          python tests/test_samples.py
+          python tests/test_visual.py
 
       - name: GUI smoke test
-        run: python -c "import app; root = app.TkinterDnD.Tk() if app.HAS_DND else app.tk.Tk(); a = app.App(root); a.drawings.add(['samples/サンプル図面_擁壁工一般図.pdf']); a.calcs.add(['samples/サンプル数量計算書.xlsx']); root.update(); print('GUI OK / DnD:', app.HAS_DND, '/ files:', a.drawings.paths, a.calcs.paths); root.destroy()"
+        run: python tests/gui_smoke.py
 
       - name: Build exe
-        run: pyinstaller --noconfirm --clean --onefile --windowed --name ZumenSuryoCheck --collect-all tkinterdnd2 app.py
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name ZumenSuryoCheck --collect-all tkinterdnd2 --hidden-import core.visual app.py
 
       - name: Exe smoke test（起動して落ちないこと）
         shell: pwsh
