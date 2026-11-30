@@ -52,7 +52,9 @@ async function makeReportXlsx(R) {
     }
     r++;
   };
-  section('①数量表照合（図面の数量表 ⇔ 計算書）', R.qtyResults.map(x => x.status), [Q_OK, Q_ROUND, Q_DIFF, Q_QTYONLY, Q_NONE]);
+  section('指摘（不整合の一覧。詳しくは「指摘一覧」シート）', R.issues.map(x => SEV_LABEL[x.sev]), ['重要', '要確認', '参考']);
+  section('①数量表照合（図面の数量表 ⇔ 計算書）', R.qtyResults.map(x => x.status), [Q_OK, Q_ROUND, Q_SUM, Q_OVER, Q_UNDER, Q_SPEC, Q_QTYONLY, Q_NONE]);
+  section('①計算書の側（図面に無い計上・重複・転記）', R.calcSide.map(x => x.status), [C_EXTRA, C_EXTRA_Q, C_DUP, C_TRANS, C_NOTRANS]);
   section('②寸法照合（計算書の寸法 ⇔ 図面）', R.dimResults.map(x => x.status), [D_OK, D_ROUND, D_NONE, D_SKIP]);
   section('③計算式の検算（計算式の値 ⇔ 数量欄）', R.checks.map(checkStatus), ['検算OK', '検算NG', '評価不可']);
   if (R.rev) {
@@ -79,14 +81,18 @@ async function makeReportXlsx(R) {
   for (const n of NOTES) { ws.getCell(r, 2).value = '・' + n; r++; }
   [14, 40, 10, 12, 8, 70].forEach((w, j) => { ws.getColumn(j + 1).width = w; });
 
+  // ---- 指摘一覧（根拠つき）
+  await issuesSheet(wb, R);
+
   // ---- ①数量表照合
   sheetTable(wb.addWorksheet('①数量表照合'),
-    ['No', '判定', '図面ファイル', '図面位置', '図面の名称', '単位', '図面数量', '計算書ファイル', '計算書位置', '計算書の名称', '単位', '計算書数量', '差(図面-計算書)', '名称類似度', '備考'],
+    ['No', '判定', '図面ファイル', '図面位置', '図面の名称', '単位', '図面数量', '計算書ファイル', '計算書位置', '計算書の名称', '単位', '計算書数量', '差(計算書-図面)', '差(%)', '照合の根拠'],
     R.qtyResults.map((m, i) => [i + 1, m.status, m.d.loc.file, m.d.loc.where(), m.d.name, m.d.unit, m.d.qtyRaw,
-      m.c ? m.c.loc.file : '', m.c ? m.c.loc.where() : '', m.c ? m.c.name : '', m.c ? m.c.unit : '',
-      m.c ? fmtNum(m.c.qty, m.c.decimals) : '', (m.c && m.status !== Q_OK) ? fmtNum(m.diff) : '',
-      m.c ? Math.round(m.sim * 100) / 100 : '', m.note]),
-    [5, 20, 22, 8, 34, 6, 10, 22, 16, 34, 6, 10, 12, 8, 28], 2);
+      m.cs.map(c => c.loc.file).filter((v, k, a) => a.indexOf(v) === k).join('\n'), m.cs.map(c => c.loc.where()).join('\n'),
+      m.cs.map(c => c.name).join('\n'), m.c ? m.c.unit : '', m.cs.map(c => fmtNum(c.qty, c.decimals)).join(' + '),
+      (m.c && m.diff !== null && Math.abs(m.diff) > 1e-9) ? fmtNum(-m.diff) : '', (m.ratio !== null && Math.abs(m.ratio) > 1e-9) ? (m.ratio * 100).toFixed(1) : '',
+      m.reasons.join('\n')]),
+    [5, 22, 22, 8, 34, 6, 10, 22, 16, 34, 6, 12, 12, 8, 40], 2);
 
   // ---- ②寸法照合
   sheetTable(wb.addWorksheet('②寸法照合'),
@@ -151,12 +157,12 @@ async function makeReportXlsx(R) {
     wsV.addRow(['※位置は新図面の左上からの距離です。種類：削除＝改訂前だけにある線、追加＝新図面だけにある線、変更＝両方']);
   }
 
-  const wsU = wb.addWorksheet('計算書のみの数量');
-  sheetTable(wsU, ['No', '計算書ファイル', '位置', '名称', '単位', '数量', '区分'],
-    R.unmatched.map((c, i) => [i + 1, c.loc.file, c.loc.where(), c.name, c.unit, fmtNum(c.qty, c.decimals), c.isTotal ? '小計・合計' : '']),
-    [5, 22, 16, 40, 6, 12, 10]);
+  const wsU = wb.addWorksheet('計算書の側（余計上など）');
+  sheetTable(wsU, ['No', '判定', '計算書ファイル', '位置', '名称', '単位', '数量', '根拠'],
+    R.calcSide.map((x, i) => [i + 1, x.status, x.c.loc.file, x.c.loc.where(), x.c.name, x.c.unit, fmtNum(x.c.qty, x.c.decimals), x.reasons.join('\n')]),
+    [5, 20, 22, 16, 40, 6, 12, 50], 2);
   wsU.addRow([]);
-  wsU.addRow(['', '※図面の数量表と対応付かなかった計算書の数量行です（中間計算の行も含まれます）。']);
+  wsU.addRow(['', '※余計上：総括の数量（最終の計上）のうち、図面の数量表に対応する行が無いもの。計算書の構造が分からない場合は「余計上の可能性」。']);
 
   sheetTable(wb.addWorksheet('図面の数値一覧'), ['図面ファイル', '位置', '数値', '単位', '文字列', '区分'],
     R.tokens.slice(0, 20000).map(t => [t.loc.file, t.loc.where(), t.raw, t.unit, t.context, t.nonDim ? '対象外' : t.inTable ? '数量表内' : '']),
@@ -200,8 +206,11 @@ async function markCalcExcel(doc, R) {
     add(d.loc, m.status, h ? `${m.status}: ${d.raw} → 図面 ${h.tok.loc.label()}「${h.tok.context}」(計${m.nHits}件)` : `${m.status}: ${d.raw}`);
   }
   for (const m of R.qtyResults) {
-    if (m.c) add(m.c.loc, m.status, `数量表照合 ${m.status}: 図面 ${m.d.name} ${m.d.qtyRaw} ${m.d.unit}（${m.d.loc.label()}）`);
+    for (const c of m.cs) add(c.loc, m.status, `数量表照合 ${m.status}: 図面 ${m.d.name} ${m.d.qtyRaw} ${m.d.unit}（${m.d.loc.label()}）`);
   }
+  for (const x of R.calcSide) add(x.c.loc, x.status, `${x.status}: ${x.reasons.join(' ')}`);
+  // 指摘の番号
+  for (const x of R.issues) for (const e of x.ev) if (e.side === '計算書' && e.loc && e.loc.cell) add(e.loc, SEV_LABEL[x.sev], `指摘 No.${x.no}【${x.cat}】${x.title}`, 0);
   for (const ck of R.checks) {
     if (ck.ok === false) add(ck.loc, '検算NG', `検算NG: ${ck.formula} = ${fmtNum(ck.calcValue)}（記載 ${fmtNum(ck.stated, ck.statedDecimals)}）`);
   }
@@ -229,4 +238,51 @@ async function markCalcExcel(doc, R) {
     n++;
   }
   return { bytes: new Uint8Array(await wb.xlsx.writeBuffer()), n };
+}
+
+// ---------------------------------------------------------------- 指摘一覧（根拠の画像つき）
+function evText(ev) {
+  const lines = [`【${ev.side}】${ev.label}${ev.note ? '　' + ev.note : ''}`];
+  if (ev.cells && ev.cells.length) lines.push(ev.cells.map(([l, t]) => (l ? `${l}：` : '') + t).join('　'));
+  else if (ev.text) lines.push(ev.text);
+  if (ev.chain && ev.chain.length > 1) lines.push('数式のたどり：', ...ev.chain);
+  else if (ev.chain && ev.chain.length === 1 && /=/.test(ev.chain[0])) lines.push(ev.chain[0]);
+  return lines.join('\n');
+}
+
+async function issuesSheet(wb, R) {
+  const ws = wb.addWorksheet('指摘一覧');
+  const headers = ['No', '重要度', '種類', '内容', '図面の根拠', '計算書の根拠', '原因の候補・確認すること', '図面の該当箇所'];
+  const thin = { style: 'thin', color: { argb: 'FFBFBFBF' } };
+  const border = { top: thin, left: thin, bottom: thin, right: thin };
+  const hr = ws.addRow(headers);
+  hr.eachCell(c => { c.font = { bold: true }; c.fill = solid('FFD9E1F2'); c.border = border; c.alignment = { horizontal: 'center', vertical: 'middle' }; });
+  [5, 8, 12, 40, 44, 56, 56, 46].forEach((w, j) => { ws.getColumn(j + 1).width = w; });
+  ws.views = [{ state: 'frozen', ySplit: 1 }];
+  for (const x of R.issues) {
+    const draw = x.ev.filter(e => e.side !== '計算書'), calc = x.ev.filter(e => e.side === '計算書');
+    const row = ws.addRow([x.no, SEV_LABEL[x.sev], x.cat, x.title, draw.map(evText).join('\n\n'), calc.map(evText).join('\n\n'),
+      [...x.causes.map(c => '・' + c), ...(x.hints || []).map(c => '（' + c + '）')].join('\n'), '']);
+    row.eachCell({ includeEmpty: true }, (c, j) => {
+      c.border = border; c.alignment = { vertical: 'top', wrapText: true };
+      if (j === 2) { const t = TONES[toneOf(SEV_LABEL[x.sev])]; c.fill = solid(t.fill); c.font = { color: { argb: t.font }, bold: true }; }
+    });
+    let h = 20 + 15 * Math.max(...[row.getCell(5).value, row.getCell(6).value, row.getCell(7).value].map(v => String(v || '').split('\n').length));
+    // 図面の切り抜き（最初の PDF の根拠）
+    const pe = x.ev.find(e => e.doc && e.doc.kind === 'pdf' && e.box);
+    if (pe) {
+      try {
+        const img = await evidenceCrop(pe, 320);
+        if (img) {
+          const id = wb.addImage({ base64: img.url, extension: 'png' });
+          const w = Math.min(320, img.w), hh = img.h * (w / img.w);
+          ws.addImage(id, { tl: { col: 7.05, row: row.number - 1 + 0.05 }, ext: { width: w, height: hh }, editAs: 'oneCell' });
+          h = Math.max(h, hh * 0.78 + 8);
+        }
+      } catch (e) { console.warn('切り抜きに失敗', e); }
+    }
+    row.height = Math.min(409, h);
+  }
+  if (!R.issues.length) ws.addRow(['', '', '', '指摘はありません']);
+  if (R.issues.length) ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1 + R.issues.length, column: headers.length } };
 }

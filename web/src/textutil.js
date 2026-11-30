@@ -26,6 +26,8 @@ const UNIT_ALIASES = {
   '孔': '孔', '穴': '穴', '区画': '区画', '箱': '箱', '缶': '缶',
   'l': 'L', 'L': 'L', 'kl': 'kL', 'kL': 'kL',
   '空m3': '空m3', '掛m2': '掛m2', '延m': '延m',
+  '立米': 'm3', '立方メートル': 'm3', '平米': 'm2', '平方メートル': 'm2', 'メートル': 'm',
+  'M': 'm', 'M2': 'm2', 'M3': 'm3', 'MM': 'mm', 'CM': 'cm', 'KM': 'km', 'KG': 'kg',
 };
 const LENGTH_SCALE = { 'mm': 1000, 'cm': 100, 'm': 1, 'km': 0.001, '延m': 1 };
 const UNIT_ALT = Object.keys(UNIT_ALIASES).sort((a, b) => b.length - a.length).map(escapeRe).join('|');
@@ -57,15 +59,20 @@ function decimalsOfFloat(v, maxd = 6) {
   const s = v.toFixed(maxd).replace(/0+$/, '').replace(/\.$/, '');
   return decimalsOf(s);
 }
+// 数量欄の文字列を数値に。「△12.5」「▲12.5」は負、「(12.5)」「12.5※」「12.5*」も読む
 function parseNumber(s) {
-  const t = nospace(s);
+  let t = nospace(s);
   if (!t) return null;
+  let sign = 1;
+  t = t.replace(/^[(]([^()]+)[)]$/, '$1').replace(/(?:[※*†‡]|注\d*)+$/, '');
+  if (/^[△▲]/.test(t)) { sign = -1; t = t.slice(1); }
   if (NUM_FULL_RE.test(t)) {
+    if (t[0] === '-') sign = -sign;
     const raw = t.replace(/^[+\-]+/, '');
-    return { value: numValue(raw), raw, decimals: decimalsOf(raw), unit: '' };
+    return { value: sign * numValue(raw), raw: (sign < 0 ? '-' : '') + raw, decimals: decimalsOf(raw), unit: '' };
   }
   const m = NUM_UNIT_FULL_RE.exec(t);
-  if (m) return { value: numValue(m[1]), raw: m[1], decimals: decimalsOf(m[1]), unit: UNIT_ALIASES[m[2]] };
+  if (m) return { value: sign * numValue(m[1]), raw: (sign < 0 ? '-' : '') + m[1], decimals: decimalsOf(m[1]), unit: UNIT_ALIASES[m[2]] };
   return null;
 }
 

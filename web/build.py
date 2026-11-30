@@ -30,13 +30,13 @@ LIBS = [
     ('pdf-lib', '1.17.1', 'dist/pdf-lib.min.js'),
     ('jszip', '3.10.1', 'dist/jszip.min.js'),
 ]
-APP_ORDER = ['textutil.js', 'model.js', 'xlformula.js', 'readers.js', 'extract.js', 'matcher.js', 'compare.js',
-             'revision.js', 'runner.js', 'report.js', 'ui.js']
+APP_ORDER = ['textutil.js', 'model.js', 'names.js', 'xlformula.js', 'readers.js', 'extract.js', 'matcher.js', 'compare.js',
+             'revision.js', 'issues.js', 'runner.js', 'report.js', 'ui.js']
 JP_CMAP = re.compile(r'^(78|83pv|90|Add|Adobe-Japan1|EUC|Ext|H\.|V\.|Hankaku|Hiragana|Katakana|NWP|RKSJ|Roman|UniJIS|WP-Symbol)')
 SAMPLES = {
     'drawing': ('samples/サンプル図面_擁壁工一般図_改訂1.pdf', 'application/pdf'),
     'old': ('samples/サンプル図面_擁壁工一般図.pdf', 'application/pdf'),
-    'calc': ('samples/サンプル数量計算書.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
+    'calc': ('samples/サンプル数量計算書_表記ゆれ.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
 }
 
 

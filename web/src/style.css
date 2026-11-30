@@ -256,3 +256,30 @@ footer a { color: var(--accent); }
 .selrect { position: absolute; border: 2px dashed var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .floater { position: absolute; cursor: grab; outline: 2px dashed rgb(230, 20, 20); background: rgba(255, 230, 230, 0.35); touch-action: none; }
 .floater:active { cursor: grabbing; }
+
+/* ---- 指摘一覧 */
+.runbar details[open] { flex-basis: 100%; margin-left: 0; }
+textarea#opt-syn { width: min(40em, 100%); font: 12px/1.5 var(--font-data); border: 1px solid var(--line-strong); border-radius: 4px; background: var(--surface-2); color: var(--ink); padding: 6px; }
+.panel-tools select { border: 1px solid var(--line-strong); border-radius: 4px; padding: 3px 6px; background: var(--surface); max-width: 100%; }
+.issues { display: grid; gap: 12px; }
+.issue { border: 1px solid var(--line); border-left: 5px solid var(--t); border-radius: var(--r); background: var(--surface); padding: 10px 12px; display: grid; gap: 8px; min-width: 0; }
+.issue header { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.issue header .no { font: 700 12px var(--font-data); color: var(--ink-2); }
+.issue header .cat { font-weight: 700; color: var(--t); font-size: 13px; }
+.issue h3 { font-size: 15px; flex-basis: 100%; }
+.evs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 10px; }
+.ev { border: 1px solid var(--line); border-radius: 4px; padding: 8px; background: var(--surface-2); display: grid; gap: 6px; align-content: start; min-width: 0; }
+.ev-head { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-size: 12.5px; }
+.ev-side { font-size: 11px; font-weight: 700; color: var(--accent-ink); background: var(--accent); border-radius: 3px; padding: 0 6px; }
+.ev-note { color: var(--ink-2); }
+.ev-head .btn { margin-left: auto; }
+.ev-img:empty { display: none; }
+.ev-img img { max-width: 100%; height: auto; border: 1px solid var(--line-strong); border-radius: 3px; display: block; background: #fff; }
+.ev-text { margin: 0; font-size: 13px; }
+.ev-row { max-height: none; }
+.ev-row table { font-size: 12px; }
+.ev-row th { position: static; }
+.ev-chain { margin: 0; font: 11.5px/1.55 var(--font-data); white-space: pre-wrap; background: var(--surface); border: 1px dashed var(--line-strong); padding: 6px 8px; border-radius: 3px; overflow-x: auto; }
+.causes { font-size: 13.5px; }
+.causes ul { margin: 4px 0 0; padding-left: 1.3em; display: grid; gap: 3px; }
+.hints { margin: 0; font-size: 12px; color: var(--ink-2); }

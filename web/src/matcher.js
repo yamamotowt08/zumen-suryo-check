@@ -1,11 +1,17 @@
 // ============================================================ matcher：①数量表照合 ②寸法照合
 
-const Q_OK = '一致', Q_ROUND = '一致(端数処理)', Q_DIFF = '数量不一致', Q_QTYONLY = '数量のみ一致(名称要確認)', Q_NONE = '計算書に該当なし';
+const Q_OK = '一致', Q_ROUND = '一致(端数処理)', Q_SUM = '一致(合算)';
+const Q_OVER = '数量不一致(計算書が多い)', Q_UNDER = '数量不一致(計算書が少ない)', Q_DIFF = Q_OVER;
+const Q_SPEC = '規格違い', Q_QTYONLY = '名称要確認(数量のみ一致)', Q_NONE = '未計上(計算書に無い)';
+// 計算書の側から見た判定
+const C_EXTRA = '余計上(図面に無い)', C_EXTRA_Q = '余計上の可能性', C_DUP = '重複計上の可能性';
+const C_NOTRANS = '総括表に未転記', C_TRANS = '総括表と計算の不一致';
+const isQtyDiff = st => st === Q_OVER || st === Q_UNDER;
 const D_OK = '一致', D_ROUND = '丸め一致', D_NONE = '図面に見当たらない', D_SKIP = '対象外';
 
 const defaultOptions = () => ({
   nameThreshold: 0.6, useCm: false, allowRound: true,
-  excludeValues: [3.14, 3.1416, 3.14159], includeHidden: false, maxHits: 30,
+  excludeValues: [3.14, 3.1416, 3.14159], includeHidden: false, maxHits: 30, synonyms: DEFAULT_SYNONYMS,
 });
 
 // ---------------------------------------------------------------- 文字列・配列の一致ブロック（difflib 相当）
@@ -74,39 +80,134 @@ function qtyLevel(d, c) {
   return null;
 }
 
-function matchQuantities(drawRows, calcRows, opt) {
-  const results = [];
-  const used = new Set();
-  for (const d of drawRows) {
-    const cands = [];
-    calcRows.forEach((c, i) => {
-      const us = unitState(d.unit, c.unit);
-      if (us === 'diff') return;
-      let s = nameSim(d.key, c.key) - (us === 'unknown' ? 0.05 : 0);
-      if (d.isTotal !== c.isTotal) s -= 0.05;
-      cands.push({ s, i, c, lvl: qtyLevel(d, c), us });
-    });
-    const named = cands.filter(x => x.s >= opt.nameThreshold);
-    const eq = named.filter(x => x.lvl);
-    let best = null, status;
-    const maxBy = (arr, key) => arr.reduce((m, x) => (m === null || key(x) > key(m)) ? x : m, null);
-    if (eq.length) {
-      best = maxBy(eq, x => (x.lvl === 'exact' ? 10 : 0) + x.s);
-      status = best.lvl === 'exact' ? Q_OK : Q_ROUND;
-    } else if (named.length) {
-      best = maxBy(named, x => x.s); status = Q_DIFF;
-    } else {
-      const same = cands.filter(x => x.lvl === 'exact' && x.us === 'same');
-      if (same.length) { best = maxBy(same, x => x.s); status = Q_QTYONLY; }
-      else { results.push({ d, c: null, status: Q_NONE, sim: 0, diff: null, nCand: 0, note: '' }); continue; }
-    }
-    used.add(best.i);
-    let note = '';
-    if (best.us === 'unknown') note = '単位が片方にしか無いため単位未確認';
-    if (status === Q_QTYONLY && cands.filter(x => x.lvl === 'exact').length > 1) note = '同じ数量の行が複数あります';
-    results.push({ d, c: best.c, status, sim: Math.max(0, best.s), diff: d.qty - best.c.qty, nCand: named.length, note });
+const qtyEq = (a, b, nd) => Math.abs(a - b) <= 0.5 * Math.pow(10, -nd) + 1e-9;
+
+// 合計が target になる組み合わせ（2行以上）。行数の多い方を優先
+function sumCombo(target, items, nd) {
+  const n = Math.min(items.length, 12);
+  let best = null;
+  for (let mask = 3; mask < (1 << n); mask++) {
+    if ((mask & (mask - 1)) === 0) continue;
+    let s = 0;
+    const pick = [];
+    for (let i = 0; i < n; i++) if (mask & (1 << i)) { s += items[i].qty; pick.push(items[i]); }
+    if (qtyEq(target, s, nd) && (!best || pick.length > best.length)) best = pick;
   }
-  return [results, calcRows.filter((c, i) => !used.has(i))];
+  return best;
+}
+
+// ①数量表照合。図面の各行を計算書の行と対応付け、計算書側の余計上・重複・転記漏れも判定する。
+// 戻り値 [図面側の結果[], 計算書側の結果[]]
+function matchQuantities(drawRows, calcRows, opt) {
+  const ctx = opt.nameCtx || (opt.nameCtx = new NameContext(opt.synonyms ?? DEFAULT_SYNONYMS));
+  const th = opt.nameThreshold;
+  const D = drawRows.filter(d => !d.isTotal), C = calcRows.filter(c => !c.isTotal);
+  const tierRank = c => c.tier === 'final' ? 0 : c.tier === 'unknown' ? 1 : 2;
+  const cand = [];
+  for (const d of D) for (const c of C) {
+    const us = unitState(d.unit, c.unit);
+    if (us === 'diff') continue;
+    const nm = nameMatch(d, c, ctx);
+    if (nm.nameScore < 0.35) continue;
+    cand.push({ d, c, us, nm, s: nm.score - (us === 'unknown' ? 0.05 : 0), lvl: qtyLevel(d, c) });
+  }
+  const res = new Map(), usedC = new Set();
+  // 同じ数量を表す行（総括表 ⇔ 計算書の行）はまとめて「使用済み」にする
+  const down = (x, acc) => { if (acc.has(x)) return; acc.add(x); (x.refs || []).forEach(y => down(y, acc)); };
+  const tops = (x, acc, seen = new Set()) => { if (seen.has(x)) return; seen.add(x); if (!(x.refBy || []).length) acc.add(x); else x.refBy.forEach(y => tops(y, acc, seen)); };
+  const cover = c => { const t = new Set(); tops(c, t); const all = new Set(); t.forEach(x => down(x, all)); down(c, all); all.forEach(x => usedC.add(x)); };
+  const free = c => !usedC.has(c);
+  // 計算書の途中の行と対応したときは、それを参照している総括の行を表に出す（根拠は総括→計算書の順にたどれる）
+  const shown = c => {
+    if (c.tier !== 'detail') return c;
+    const t = new Set(); tops(c, t);
+    const f = [...t].filter(y => y.tier === 'final' && Math.abs(y.qty - c.qty) < 1e-9);
+    return f.length === 1 ? f[0] : c;
+  };
+  const put = (d, cs0, status, x, extra = {}) => {
+    const cs = cs0.map(shown);
+    const total = cs.reduce((a, c) => a + c.qty, 0);
+    res.set(d, Object.assign({ d, c: cs[0] || null, cs, status, sim: x ? x.nm.nameScore : 0, reasons: x ? [...x.nm.reasons] : [],
+      specDiff: x ? x.nm.specDiff : [], diff: cs.length ? d.qty - total : null, ratio: cs.length && d.qty ? (total - d.qty) / Math.abs(d.qty) : null }, extra));
+    cs0.forEach(cover);
+  };
+  const byPref = (a, b) => ((b.lvl === 'exact') - (a.lvl === 'exact')) || (tierRank(a.c) - tierRank(b.c)) || (b.s - a.s);
+  // 1) 名称と数量が合う 1対1
+  for (const x of cand.filter(x => x.lvl && !x.nm.specDiff.length && x.s >= th).sort(byPref)) {
+    if (res.has(x.d) || !free(x.c)) continue;
+    put(x.d, [x.c], x.lvl === 'exact' ? Q_OK : Q_ROUND, x);
+  }
+  // 2) 合算：計算書の複数行の合計 = 図面の1行
+  for (const d of D) {
+    if (res.has(d)) continue;
+    const xs = cand.filter(x => x.d === d && free(x.c) && x.s >= th && !x.nm.specDiff.length && x.us === 'same' && x.c.tier !== 'detail');
+    const pick = xs.length >= 2 ? sumCombo(d.qty, xs.map(x => x.c), Math.min(d.decimals, ...xs.map(x => x.c.decimals))) : null;
+    if (pick) {
+      const x = xs.find(y => y.c === pick[0]);
+      put(d, pick, Q_SUM, x, { reasons: [...x.nm.reasons, `計算書の ${pick.length} 行の合計（${pick.map(c => fmtNum(c.qty, c.decimals)).join(' + ')}）が図面の数量と一致`] });
+    }
+  }
+  //    図面の複数行の合計 = 計算書の1行（数量表が区間・図面ごとに分かれている場合）
+  for (const c of C) {
+    if (!free(c) || c.tier === 'detail') continue;
+    const xs = cand.filter(x => x.c === c && !res.has(x.d) && x.s >= th && !x.nm.specDiff.length && x.us === 'same');
+    const pick = xs.length >= 2 ? sumCombo(c.qty, xs.map(x => x.d), Math.min(c.decimals, ...xs.map(x => x.d.decimals))) : null;
+    if (pick) {
+      const note = `図面の ${pick.length} 行（${pick.map(d => `${d.loc.file} ${d.loc.where()} ${d.qtyRaw}`).join(' + ')}）の合計が計算書の数量と一致`;
+      for (const d of pick) { const x = xs.find(y => y.d === d); put(d, [c], Q_SUM, x, { reasons: [...x.nm.reasons, note], group: pick, diff: 0, ratio: 0 }); }
+    }
+  }
+  // 3) 名称・規格は合うが数量が違う
+  for (const x of cand.filter(x => x.s >= th && !x.nm.specDiff.length).sort((a, b) => (b.s - a.s) || (tierRank(a.c) - tierRank(b.c)))) {
+    if (res.has(x.d) || !free(x.c)) continue;
+    put(x.d, [x.c], x.c.qty > x.d.qty ? Q_OVER : Q_UNDER, x);
+  }
+  // 4) 規格だけ違う（名称は一致）
+  for (const x of cand.filter(x => x.nm.specDiff.length && x.nm.nameScore >= 0.8 && x.us === 'same').sort((a, b) => b.nm.nameScore - a.nm.nameScore)) {
+    if (res.has(x.d) || !free(x.c)) continue;
+    put(x.d, [x.c], Q_SPEC, x, { reasons: [...x.nm.reasons, ...x.nm.specDiff] });
+  }
+  // 5) 名称は違うが、単位と数量が同じ行がある
+  for (const d of D) {
+    if (res.has(d)) continue;
+    const cs = C.filter(c => free(c) && unitState(d.unit, c.unit) === 'same' && qtyLevel(d, c) === 'exact');
+    if (cs.length) {
+      const c = cs.sort((a, b) => tierRank(a) - tierRank(b))[0];
+      put(d, [c], Q_QTYONLY, null, { reasons: [`名称は違うが単位と数量が同じ（候補 ${cs.length} 行）`], sim: nameMatch(d, c, ctx).nameScore });
+    }
+  }
+  // 6) 残り：未計上
+  for (const d of D) {
+    if (!res.has(d)) res.set(d, { d, c: null, cs: [], status: Q_NONE, sim: 0, reasons: ['計算書に、名称と単位が対応する行が見つからない'], specDiff: [], diff: null, ratio: null });
+  }
+
+  // ---- 計算書の側
+  const calcSide = [];
+  const keyOf = c => canonKey(c, ctx);
+  const finals = C.filter(c => c.tier !== 'detail');
+  for (const c of finals) {
+    if (usedC.has(c)) continue;
+    const twin = finals.find(o => o !== c && keyOf(o) === keyOf(c) && o.unit === c.unit && Math.abs(o.qty - c.qty) < 1e-9);
+    if (twin) calcSide.push({ c, status: C_DUP, twin, reasons: [`同じ項目・同じ数量の行が ${twin.loc.label()} にもある`] });
+    else calcSide.push({ c, status: c.tier === 'final' ? C_EXTRA : C_EXTRA_Q,
+      reasons: [c.tier === 'final' ? '総括の数量だが、図面の数量表に対応する行が無い' : '図面の数量表に対応する行が無い（計算書の構造が分からないため、途中の計算の行の可能性あり）'] });
+  }
+  // 総括表がある計算書：計算したのに総括表に載っていない行、総括表の手入力値と計算の食い違い
+  const docs = [...new Set(C.map(c => c.loc.doc))];
+  for (const doc of docs) {
+    if (!doc.calcStructure || !doc.calcStructure.hasSummary) continue;
+    const rows = C.filter(c => c.loc.doc === doc);
+    for (const c of rows.filter(c => c.tier === 'detail')) {
+      const t = new Set();
+      tops(c, t);
+      if ([...t].some(x => x.tier === 'final')) continue;
+      const sameName = rows.find(f => f.tier === 'final' && keyOf(f) === keyOf(c) && f.unit === c.unit);
+      if (sameName) {
+        if (!qtyLevel(c, sameName)) calcSide.push({ c, status: C_TRANS, twin: sameName, reasons: [`総括表 ${sameName.loc.where()} は ${fmtNum(sameName.qty, sameName.decimals)}（手入力）、計算は ${fmtNum(c.qty, c.decimals)}`] });
+      } else calcSide.push({ c, status: C_NOTRANS, reasons: ['計算書のシートで計算しているが、総括表に載っていない'] });
+    }
+  }
+  return [D.map(d => res.get(d)), calcSide];
 }
 
 // ---------------------------------------------------------------- 寸法照合

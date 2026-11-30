@@ -88,6 +88,7 @@ class SourceDoc {
     this.id = id; this.name = name; this.kind = kind;  // 'pdf' / 'excel' / 'text'
     this.pages = [];        // pdf/text: ページごとの Line[]
     this.pageInfo = [];     // pdf: { view, rotate }
+    this.segments = [];     // pdf: ページごとの罫線 { h: [[x0, x1, y]], v: [[y0, y1, x]] }
     this.sheets = [];       // excel
     this.warnings = [];
     this.book = null;       // excel: 参照解決

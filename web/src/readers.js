@@ -133,6 +133,52 @@ function clusterLines(words, page) {
   return groups.map(g => new Line(g.sort((p, q) => p.bbox[0] - q.bbox[0]), page));
 }
 
+// ページの罫線（水平・垂直の線分）を描画命令から取り出す。座標は回転前・左上原点
+const mulM = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3],
+  a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
+async function pageSegments(page, view) {
+  const OPS = window.pdfjsLib.OPS;
+  const ol = await page.getOperatorList({ intent: 'print' });
+  const fn = ol.fnArray, args = ol.argsArray;
+  let ctm = [1, 0, 0, 1, 0, 0];
+  const stack = [], h = [], v = [];
+  const push = (x0, y0, x1, y1) => {
+    const ax = ctm[0] * x0 + ctm[2] * y0 + ctm[4], ay = ctm[1] * x0 + ctm[3] * y0 + ctm[5];
+    const bx = ctm[0] * x1 + ctm[2] * y1 + ctm[4], by = ctm[1] * x1 + ctm[3] * y1 + ctm[5];
+    const X0 = ax - view[0], Y0 = view[3] - ay, X1 = bx - view[0], Y1 = view[3] - by;
+    if (Math.abs(Y1 - Y0) < 0.8 && Math.abs(X1 - X0) >= 3) h.push([Math.min(X0, X1), Math.max(X0, X1), (Y0 + Y1) / 2]);
+    else if (Math.abs(X1 - X0) < 0.8 && Math.abs(Y1 - Y0) >= 3) v.push([Math.min(Y0, Y1), Math.max(Y0, Y1), (X0 + X1) / 2]);
+  };
+  for (let i = 0; i < fn.length; i++) {
+    const op = fn[i], a = args[i];
+    if (op === OPS.save) stack.push(ctm);
+    else if (op === OPS.restore) ctm = stack.pop() || ctm;
+    else if (op === OPS.transform) ctm = mulM(ctm, a);
+    else if (op === OPS.paintFormXObjectBegin) { stack.push(ctm); if (a && a[0]) ctm = mulM(ctm, a[0]); }
+    else if (op === OPS.paintFormXObjectEnd) ctm = stack.pop() || ctm;
+    else if (op === OPS.constructPath) {
+      if (fn[i + 1] === OPS.endPath) continue;              // クリップ用の枠は線ではない
+      const ops = a[0], co = a[1];
+      let k = 0, cx = 0, cy = 0, sx = 0, sy = 0;
+      for (const o of ops) {
+        if (o === OPS.moveTo) { cx = co[k++]; cy = co[k++]; sx = cx; sy = cy; }
+        else if (o === OPS.lineTo) { const x = co[k++], y = co[k++]; push(cx, cy, x, y); cx = x; cy = y; }
+        else if (o === OPS.curveTo) { k += 4; cx = co[k++]; cy = co[k++]; }
+        else if (o === OPS.curveTo2 || o === OPS.curveTo3) { k += 2; cx = co[k++]; cy = co[k++]; }
+        else if (o === OPS.rectangle) {
+          const x = co[k++], y = co[k++], w = co[k++], hh = co[k++];
+          if (Math.abs(w) < 1.5) push(x + w / 2, y, x + w / 2, y + hh);          // 細い塗りの矩形も線として扱う
+          else if (Math.abs(hh) < 1.5) push(x, y + hh / 2, x + w, y + hh / 2);
+          else { push(x, y, x + w, y); push(x + w, y, x + w, y + hh); push(x + w, y + hh, x, y + hh); push(x, y + hh, x, y); }
+          cx = sx = x; cy = sy = y;
+        } else if (o === OPS.closePath) { push(cx, cy, sx, sy); cx = sx; cy = sy; }
+      }
+    }
+    if (h.length + v.length > 300000) break;
+  }
+  return { h, v };
+}
+
 async function readPdf(bytes, id, name) {
   const doc = new SourceDoc(id, name, 'pdf');
   let pdf;
@@ -149,6 +195,9 @@ async function readPdf(bytes, id, name) {
     const words = pdfWords(tc.items, page.view, p);
     if (!words.length) doc.warnings.push(`p.${p}: 文字情報がありません（スキャン画像、またはCADのSHXフォントで文字が線になっている可能性）`);
     doc.pages.push(clusterLines(words, p));
+    let seg = { h: [], v: [] };
+    if (words.length) { try { seg = await pageSegments(page, page.view); } catch (e) { console.warn('罫線の読み取りに失敗', e); } }
+    doc.segments.push(seg);
     if (p % 3 === 0) await sleep(0);
   }
   return doc;

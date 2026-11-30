@@ -23,7 +23,7 @@ const TRAYS = [
 
 const state = {
   files: { drawings: [], olds: [], calcs: [] }, sample: false, R: null, running: false,
-  tab: 'view', onlyIssues: true, outputs: new Map(),
+  tab: 'issues', onlyIssues: true, outputs: new Map(), issueSev: 0, issueCat: '',
   viewer: { doc: null, page: 1, zoom: 'fit', seq: 0, task: null, show: { qty: true, dim: true, rev: true, check: true } },
   vis: { pairs: [], idx: 0, mode: 'diff', tol: 2, zoom: 'fit', busy: false, sel: null },
 };
@@ -81,8 +81,11 @@ function log(msg, cls = '') {
 
 function options() {
   const vals = $('#opt-exclude').value.replace(/、/g, ',').split(',').map(s => s.trim()).filter(Boolean).map(Number).filter(Number.isFinite);
+  const syn = $('#opt-syn').value;
+  try { localStorage.setItem('zc-synonyms', syn); } catch (e) { /* 保存できなくても動く */ }
   return Object.assign(defaultOptions(), {
     allowRound: $('#opt-round').checked, useCm: $('#opt-cm').checked, includeHidden: $('#opt-hidden').checked, excludeValues: vals,
+    synonyms: syn,
   });
 }
 
@@ -113,7 +116,8 @@ async function run() {
         log(`  変更箇所 ${state.vis.pairs[i].clusters.length} か所／線の一致 ${Math.round(state.vis.pairs[i].ratio * 100)}%`);
       }
     }
-    state.tab = state.vis.pairs.length ? 'vis' : firstPdf ? 'view' : 'qty';
+    state.tab = 'issues';
+    state.issueSev = 0; state.issueCat = '';
     renderResults();
     setStatus(R.errors.length ? `完了（${R.errors.length} 件のファイルでエラー。ログを確認してください）` : '完了しました。');
   } catch (e) {
@@ -132,27 +136,29 @@ function counts(arr, pred) { return arr.filter(pred).length; }
 function renderResults() {
   const R = state.R;
   $('#results').hidden = false;
-  const qBad = counts(R.qtyResults, m => isIssue(m.status));
-  const dNone = counts(R.dimResults, m => m.status === D_NONE);
-  const ng = counts(R.checks, c => c.ok === false);
+  const sev3 = counts(R.issues, x => x.sev === 3), sev2 = counts(R.issues, x => x.sev === 2);
+  const none = counts(R.qtyResults, m => m.status === Q_NONE);
+  const extra = counts(R.calcSide, x => x.status === C_EXTRA || x.status === C_EXTRA_Q || x.status === C_DUP);
+  const diff = counts(R.qtyResults, m => isQtyDiff(m.status) || m.status === Q_SPEC);
+  const okN = counts(R.qtyResults, m => [Q_OK, Q_ROUND, Q_SUM].includes(m.status));
+  const goIssues = (sev, cat) => () => { state.issueSev = sev; state.issueCat = cat; setTab('issues'); };
   const tiles = [
-    { tab: 'qty', k: '①数量表照合 要確認', v: qBad, unit: '行', s: `一致 ${counts(R.qtyResults, m => m.status === Q_OK || m.status === Q_ROUND)} / 全 ${R.qtyResults.length} 行`, tone: qBad ? 'bad' : 'ok' },
-    { tab: 'dim', k: '②図面に見当たらない寸法', v: dNone, unit: '個', s: `一致 ${counts(R.dimResults, m => m.status === D_OK || m.status === D_ROUND)} / 全 ${R.dimResults.length} 個`, tone: dNone ? 'bad' : 'ok' },
-    { tab: 'check', k: '③計算式の検算 NG', v: ng, unit: '式', s: `全 ${R.checks.length} 式`, tone: ng ? 'bad' : 'ok' },
+    { go: goIssues(3, ''), k: '指摘（重要）', v: sev3, unit: '件', s: `要確認 ${sev2} 件`, tone: sev3 ? 'bad' : sev2 ? 'warn' : 'ok' },
+    { go: goIssues(0, '未計上'), k: '未計上（図面にあって計算書に無い）', v: none, unit: '項目', s: `図面の数量表 ${R.qtyResults.length} 行中`, tone: none ? 'miss' : 'ok' },
+    { go: goIssues(0, '余計上'), k: '余計上・重複（計算書だけにある）', v: extra, unit: '項目', s: `計算書の総括 ${counts(R.calcRows, c => c.tier !== 'detail' && !c.isTotal)} 行中`, tone: extra ? 'miss' : 'ok' },
+    { go: goIssues(0, ''), k: '数量の過大・過小・規格違い', v: diff, unit: '項目', s: `一致 ${okN} / 全 ${R.qtyResults.length} 行`, tone: diff ? 'bad' : 'ok' },
   ];
   if (R.rev) {
     const fix = counts(R.rev.impacts, i => i.status === I_FIX);
-    const tOld = counts(R.rev.tableChanges, t => t.status === T_OLD || t.status === T_DEL_LEFT);
-    tiles.push({ tab: 'impact', k: '⑤改訂で計算書の要修正', v: fix, unit: '箇所', s: `要確認 ${counts(R.rev.impacts, i => i.status === I_CHECK)} / 寸法の変更 ${counts(R.rev.changes, c => ![R_REF, R_TABLE].includes(c.status))} 件`, tone: fix ? 'rev' : 'ok' });
-    tiles.push({ tab: 'tchg', k: '⑥数量表の変更が未反映', v: tOld, unit: '行', s: `数量表の変更 ${R.rev.tableChanges.length} 行`, tone: tOld ? 'rev' : 'ok' });
+    tiles.push({ go: goIssues(0, '改訂未反映'), k: '改訂が計算書に未反映', v: fix, unit: '箇所', s: `寸法の変更 ${counts(R.rev.changes, c => ![R_REF, R_TABLE].includes(c.status))} 件`, tone: fix ? 'rev' : 'ok' });
   }
   if (state.vis.pairs.length) {
     const done = state.vis.pairs.filter(p => p.done);
     const n = done.reduce((a, p) => a + p.clusters.length, 0);
-    tiles.unshift({ tab: 'vis', k: '⑦見た目の変更箇所', v: done.length ? n : '—', unit: done.length ? 'か所' : '',
+    tiles.push({ tab: 'vis', k: '⑦見た目の変更箇所', v: done.length ? n : '—', unit: done.length ? 'か所' : '',
       s: done.length === state.vis.pairs.length ? `${state.vis.pairs.length} ページを比較` : `${done.length} / ${state.vis.pairs.length} ページ比較済み`, tone: n ? 'rev' : 'ok' });
   }
-  $('#tiles').replaceChildren(...tiles.map(t => h('button', { class: `tile tone-${t.tone}`, onclick: () => setTab(t.tab) },
+  $('#tiles').replaceChildren(...tiles.map(t => h('button', { class: `tile tone-${t.tone}`, onclick: t.go || (() => setTab(t.tab)) },
     h('span', { class: 'k' }, t.k), h('span', { class: 'v' }, t.v, h('small', {}, t.unit)), h('span', { class: 's' }, t.s))));
   renderDownloads();
   renderTabs();
@@ -160,14 +166,14 @@ function renderResults() {
 
 const TABS = () => {
   const R = state.R;
-  const t = [];
+  const t = [{ id: 'issues', label: '指摘一覧', n: counts(R.issues, x => x.sev >= 2) }];
   if (state.vis.pairs.length) {
     const done = state.vis.pairs.filter(p => p.done);
     t.push({ id: 'vis', label: '⑦見た目の比較', n: done.length ? done.reduce((a, p) => a + p.clusters.length, 0) : undefined });
   }
   t.push(
     { id: 'view', label: '図面ビュー' },
-    { id: 'qty', label: '①数量表照合', n: counts(R.qtyResults, m => isIssue(m.status)) },
+    { id: 'qty', label: '①数量表照合', n: counts(R.qtyResults, m => isIssue(m.status)) + counts(R.calcSide, x => isIssue(x.status)) },
     { id: 'dim', label: '②寸法照合', n: counts(R.dimResults, m => isIssue(m.status)) },
     { id: 'check', label: '③計算式検算', n: counts(R.checks, c => c.ok === false) });
   if (R.rev) {
@@ -189,6 +195,7 @@ function renderTabs() {
   panel.replaceChildren();
   if (state.tab === 'view') return renderViewer(panel);
   if (state.tab === 'vis') return renderVisual(panel);
+  if (state.tab === 'issues') return renderIssues(panel);
   const def = tableDefs()[state.tab];
   if (!def) return;
   const all = def.rows;
@@ -213,10 +220,13 @@ function tableDefs() {
   const R = state.R;
   const L = l => l ? l.label() : '';
   const d = {
-    qty: { rows: R.qtyResults.map(m => Object.assign({ go: m.d.loc }, m)), note: '行をクリックすると図面上の位置を表示します',
-      cols: [['判定', r => chip(r.status)], ['図面の名称', r => r.d.name, 'long'], ['単位', r => r.d.unit], ['図面数量', r => r.d.qtyRaw, 'num'],
-        ['計算書の名称', r => r.c ? r.c.name : '', 'long'], ['計算書数量', r => r.c ? fmtNum(r.c.qty, r.c.decimals) : '', 'num'],
-        ['差', r => (r.c && r.status !== Q_OK) ? fmtNum(r.diff) : '', 'num'], ['計算書の位置', r => L(r.c && r.c.loc), 'pos'], ['図面の位置', r => L(r.d.loc), 'pos'], ['備考', r => r.note]] },
+    qty: { rows: [...R.qtyResults.map(m => Object.assign({ go: m.d.loc }, m)),
+                  ...R.calcSide.map(x => ({ status: x.status, d: null, c: x.c, cs: [x.c], diff: null, ratio: null, reasons: x.reasons, go: x.c.loc }))],
+      note: '計算書だけにある行（余計上など）は下にまとめています。行をクリックすると図面上の位置を表示します',
+      cols: [['判定', r => chip(r.status)], ['図面の名称', r => r.d ? r.d.name : '—', 'long'], ['単位', r => (r.d || r.c).unit], ['図面数量', r => r.d ? r.d.qtyRaw : '', 'num'],
+        ['計算書の名称', r => r.cs.map(c => c.name).join(' ＋ '), 'long'], ['計算書数量', r => r.cs.map(c => fmtNum(c.qty, c.decimals)).join(' + '), 'num'],
+        ['差', r => (r.diff !== null && Math.abs(r.diff) > 1e-9) ? `${fmtNum(-r.diff)}（${(r.ratio * 100).toFixed(1)}%）` : '', 'num'],
+        ['照合の根拠', r => r.reasons.join('／'), 'long'], ['計算書の位置', r => r.cs.map(c => L(c.loc)).join('、'), 'pos'], ['図面の位置', r => r.d ? L(r.d.loc) : '', 'pos']] },
     dim: { rows: R.dimResults.map(m => Object.assign({ go: m.hits[0] ? m.hits[0].tok.loc : m.dim.loc }, m)), note: '計算式に使われている寸法を図面から探した結果です',
       cols: [['判定', r => chip(r.status)], ['名称（行）', r => r.dim.rowName, 'long'], ['計算式', r => r.dim.formula, 'long'], ['寸法値', r => r.dim.raw, 'num'],
         ['図面の該当', r => r.nHits, 'num'], ['図面の該当箇所', r => r.hits.slice(0, 3).map(x => `${x.tok.loc.where()}「${x.tok.context}」`).join(' / '), 'long'],
@@ -239,6 +249,50 @@ function tableDefs() {
         ['改訂前', r => r.old ? r.old.qtyRaw : '', 'num'], ['新図面', r => r.new ? r.new.qtyRaw : '', 'num'], ['計算書', r => r.calc ? fmtNum(r.calc.qty, r.calc.decimals) : '', 'num'], ['計算書の位置', r => L(r.calc && r.calc.loc), 'pos']] };
   }
   return d;
+}
+
+// ---------------------------------------------------------------- 指摘一覧
+function renderIssues(panel) {
+  const R = state.R;
+  const cats = [...new Set(R.issues.map(x => x.cat))];
+  const list = R.issues.filter(x => (!state.issueSev || x.sev === state.issueSev) && (!state.issueCat || x.cat === state.issueCat));
+  panel.append(h('div', { class: 'panel-tools' },
+    h('span', { class: 'seg', role: 'group', 'aria-label': '重要度' }, [[0, 'すべて'], [3, '重要'], [2, '要確認'], [1, '参考']].map(([v, l]) =>
+      h('button', { class: 'btn small' + (state.issueSev === v ? ' on' : ''), 'aria-pressed': state.issueSev === v ? 'true' : 'false', onclick: () => { state.issueSev = v; renderTabs(); } },
+        `${l}（${v ? counts(R.issues, x => x.sev === v) : R.issues.length}）`))),
+    h('select', { id: 'issue-cat', 'aria-label': '種類で絞り込む', onchange: e => { state.issueCat = e.target.value; renderTabs(); } },
+      h('option', { value: '' }, 'すべての種類'), cats.map(c => h('option', { value: c, selected: c === state.issueCat }, `${c}（${counts(R.issues, x => x.cat === c)}）`))),
+    h('span', {}, '各指摘に、根拠となる図面のページ・計算書のシートとセル、原因の候補を示しています')));
+  if (!list.length) { panel.append(h('p', { class: 'empty' }, R.issues.length ? '条件に合う指摘はありません。' : '指摘はありません。図面と計算書は整合しています。')); return; }
+  const box = h('div', { class: 'issues' });
+  panel.append(box);
+  for (const x of list.slice(0, 200)) box.append(issueCard(x));
+}
+
+function issueCard(x) {
+  const sevTone = { 3: 'bad', 2: 'warn', 1: 'muted' }[x.sev];
+  const evs = x.ev.map(ev => {
+    const body = [];
+    if (ev.cells && ev.cells.length) {
+      body.push(h('div', { class: 'tablewrap ev-row' }, h('table', {}, h('thead', {}, h('tr', {}, ev.cells.map(([l]) => h('th', {}, l || '')))),
+        h('tbody', {}, h('tr', {}, ev.cells.map(([, t]) => h('td', {}, t)))))));
+    } else if (ev.text) body.push(h('p', { class: 'ev-text' }, ev.text));
+    if (ev.chain && (ev.chain.length > 1 || /=/.test(ev.chain[0] || ''))) body.push(h('pre', { class: 'ev-chain' }, ev.chain.join('\n')));
+    const fig = h('div', { class: 'ev-img' });
+    if (ev.doc && ev.doc.kind === 'pdf' && ev.box) {
+      evidenceCrop(ev).then(img => { if (img) fig.append(h('img', { src: img.url, alt: `${ev.label} の該当箇所`, width: img.w, height: img.h })); }).catch(() => {});
+    }
+    const canGo = ev.loc && ev.loc.kind === 'pdf' && ev.loc.bbox;
+    return h('div', { class: 'ev' },
+      h('div', { class: 'ev-head' }, h('span', { class: 'ev-side' }, ev.side), h('b', {}, ev.label), ev.note ? h('span', { class: 'ev-note' }, ev.note) : '',
+        canGo ? h('button', { class: 'btn small', onclick: () => focusLoc(ev.loc) }, '図面ビューで見る') : ''),
+      fig, ...body);
+  });
+  return h('article', { class: `issue tone-${sevTone}` },
+    h('header', {}, h('span', { class: 'no' }, x.no), h('span', { class: `chip tone-${sevTone}` }, SEV_LABEL[x.sev]), h('span', { class: 'cat' }, x.cat), h('h3', {}, x.title)),
+    h('div', { class: 'evs' }, evs),
+    x.causes.length ? h('div', { class: 'causes' }, h('b', {}, '原因の候補・確認すること'), h('ul', {}, x.causes.map(c => h('li', {}, c)))) : '',
+    x.hints && x.hints.length ? h('p', { class: 'hints' }, '照合の根拠：' + x.hints.join('／')) : '');
 }
 
 // ---------------------------------------------------------------- 図面ビュー
@@ -653,6 +707,10 @@ async function loadSample() {
 
 // ---------------------------------------------------------------- 起動
 function boot() {
+  let syn = null;
+  try { syn = localStorage.getItem('zc-synonyms'); } catch (e) { /* 使えなければ初期値 */ }
+  $('#opt-syn').value = syn || DEFAULT_SYNONYMS;
+  $('#opt-syn-reset').addEventListener('click', () => { $('#opt-syn').value = DEFAULT_SYNONYMS; });
   $('#run').addEventListener('click', run);
   $('#sample').addEventListener('click', loadSample);
   setupTip();
@@ -667,5 +725,5 @@ function boot() {
   loadSample();
 }
 
-window.ZC = { state, runCheck, computeVisual, snapRegion, visualPdf, defaultOptions, analyzeDrawing, analyzeCalc, readAny, matchDims, findFormulas, findNumbers, makeReportXlsx, markPdf, markCalcExcel, outputJobs, produce };
+window.ZC = { state, runCheck, buildIssues, nameMatch, NameContext, matchQuantities, computeVisual, snapRegion, visualPdf, defaultOptions, analyzeDrawing, analyzeCalc, readAny, matchDims, findFormulas, findNumbers, makeReportXlsx, markPdf, markCalcExcel, outputJobs, produce };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();

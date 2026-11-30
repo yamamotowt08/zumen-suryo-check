@@ -1,5 +1,5 @@
 // ============================================================ runner：照合の全体の流れ・判定の色・マーク
-const VERSION = '1.3.0';
+const VERSION = '1.4.0';
 
 // 判定の色分け（Excel 塗り, 文字色, PDF 枠色, 重要度）
 const TONES = {
@@ -12,7 +12,9 @@ const TONES = {
   muted: { fill: 'FFEDEDED', font: 'FF595959', pdf: [0.6, 0.6, 0.6], sev: 0, label: '対象外・参考' },
 };
 const STATUS_TONE = {
-  [Q_OK]: 'ok', [Q_ROUND]: 'okish', [Q_DIFF]: 'bad', [Q_QTYONLY]: 'warn', [Q_NONE]: 'miss',
+  [Q_OK]: 'ok', [Q_ROUND]: 'okish', [Q_SUM]: 'okish', [Q_OVER]: 'bad', [Q_UNDER]: 'bad', [Q_SPEC]: 'bad', [Q_QTYONLY]: 'warn', [Q_NONE]: 'miss',
+  [C_EXTRA]: 'miss', [C_EXTRA_Q]: 'warn', [C_DUP]: 'bad', [C_NOTRANS]: 'warn', [C_TRANS]: 'bad',
+  '重要': 'bad', '要確認': 'warn', '参考': 'muted',
   [D_ROUND]: 'okish', [D_NONE]: 'bad', [D_SKIP]: 'muted',
   '検算OK': 'ok', '検算NG': 'bad', '評価不可': 'muted',
   [R_FIX]: 'rev', [I_FIX]: 'rev', [T_OLD]: 'rev', [R_CHECK]: 'warn', [I_CHECK]: 'warn', [T_DEL_LEFT]: 'warn',
@@ -36,6 +38,7 @@ async function loadFiles(files, role, analyze, R, log, prefix) {
       const doc = await readAny(f, `${prefix}${i}:${f.name}`);
       doc.role = prefix;
       const ex = analyze(doc);
+      if (ex.calcStructure) doc.calcStructure = ex.calcStructure;
       out.push({ doc, ex });
       const n = role === '計算書' ? ex.dims.length : ex.numbers.filter(t => !t.nonDim).length;
       log(role === '計算書' ? `  数量行 ${ex.qtyRows.length} / 寸法値 ${n} / 計算式 ${ex.checks.length}` : `  数量表 ${ex.qtyRows.length} 行 / 数値 ${n} 個`);
@@ -58,15 +61,15 @@ async function runCheck(input, opt, log) {
   R.olds = await loadFiles(input.olds || [], '改訂前の図面', analyzeDrawing, R, log, 'o');
   R.calcs = await loadFiles(input.calcs, '計算書', d => analyzeCalc(d, opt.includeHidden), R, log, 'c');
 
-  const drawRows = R.draws.flatMap(x => x.ex.qtyRows);
+  const drawRows = R.drawRows = R.draws.flatMap(x => x.ex.qtyRows);
   R.tokens = R.draws.flatMap(x => x.ex.numbers);
-  const calcRows = R.calcs.flatMap(x => x.ex.qtyRows);
+  const calcRows = R.calcRows = R.calcs.flatMap(x => x.ex.qtyRows);
   const dims = R.calcs.flatMap(x => x.ex.dims);
   R.checks = R.calcs.flatMap(x => x.ex.checks);
 
   log('照合中...');
   await sleep(0);
-  [R.qtyResults, R.unmatched] = matchQuantities(drawRows, calcRows, opt);
+  [R.qtyResults, R.calcSide] = matchQuantities(drawRows, calcRows, opt);
   R.dimResults = matchDims(dims, R.tokens, opt);
   R.rev = null;
   if (R.olds.length && R.draws.length) {
@@ -75,17 +78,20 @@ async function runCheck(input, opt, log) {
     R.rev = analyzeRevision(R.olds, R.draws, dims, R.dimResults, R.qtyResults, calcRows, opt, log);
     for (const n of R.rev.notes) log('  ※ ' + n);
   }
+  R.issues = buildIssues(R);
   R.marks = buildMarks(R);
 
   const cnt = (arr, st) => arr.filter(x => x.status === st).length;
   log('');
-  log(`【数量表照合】 一致 ${cnt(R.qtyResults, Q_OK)} / 端数処理 ${cnt(R.qtyResults, Q_ROUND)} / 不一致 ${cnt(R.qtyResults, Q_DIFF)} / 名称要確認 ${cnt(R.qtyResults, Q_QTYONLY)} / 計算書に無し ${cnt(R.qtyResults, Q_NONE)}`, 'head');
+  log(`【数量表照合】 一致 ${cnt(R.qtyResults, Q_OK) + cnt(R.qtyResults, Q_ROUND) + cnt(R.qtyResults, Q_SUM)} / 過大 ${cnt(R.qtyResults, Q_OVER)} / 過小 ${cnt(R.qtyResults, Q_UNDER)} / 規格違い ${cnt(R.qtyResults, Q_SPEC)} / 名称要確認 ${cnt(R.qtyResults, Q_QTYONLY)} / 未計上 ${cnt(R.qtyResults, Q_NONE)}`, 'head');
+  log(`【計算書の側】 余計上 ${cnt(R.calcSide, C_EXTRA) + cnt(R.calcSide, C_EXTRA_Q)} / 重複計上 ${cnt(R.calcSide, C_DUP)} / 総括表に未転記 ${cnt(R.calcSide, C_NOTRANS)} / 転記ミス ${cnt(R.calcSide, C_TRANS)}`, 'head');
   log(`【寸法照合】 一致 ${cnt(R.dimResults, D_OK)} / 丸め一致 ${cnt(R.dimResults, D_ROUND)} / 図面に見当たらない ${cnt(R.dimResults, D_NONE)} / 対象外 ${cnt(R.dimResults, D_SKIP)}`, 'head');
   log(`【計算式検算】 NG ${R.checks.filter(c => c.ok === false).length} / 全 ${R.checks.length}`, 'head');
   if (R.rev) {
     const im = R.rev.impacts;
     log(`【改訂比較】 計算書 要修正 ${cnt(im, I_FIX)} 箇所 / 要確認 ${cnt(im, I_CHECK)} 箇所 ／ 数量表 未反映 ${R.rev.tableChanges.filter(t => t.status === T_OLD || t.status === T_DEL_LEFT).length} 行`, 'head');
   }
+  log(`【指摘】 重要 ${R.issues.filter(x => x.sev === 3).length} / 要確認 ${R.issues.filter(x => x.sev === 2).length} / 参考 ${R.issues.filter(x => x.sev === 1).length}`, 'head');
   return R;
 }
 
@@ -119,6 +125,10 @@ function buildMarks(R) {
     add(d.loc, { tone: toneOf(m.status), title: '数量表照合', text, width: 1.8, pad: 2, ref: ['qty', i] });
     // 計算書PDF側
     if (m.c) add(m.c.loc, { tone: toneOf(m.status), title: '数量表照合', text: `${m.status}\n図面: ${d.name} ${d.qtyRaw} ${d.unit}（${d.loc.label()}）`, width: 1.8, pad: 2, ref: ['qty', i] });
+  });
+  // 計算書PDF：余計上・重複など
+  (R.calcSide || []).forEach((x, i) => {
+    add(x.c.loc, { tone: toneOf(x.status), title: '数量表照合', text: `${x.status}\n${x.c.name} ${fmtNum(x.c.qty, x.c.decimals)} ${x.c.unit}\n${x.reasons.join('\n')}`, width: 1.8, pad: 2, ref: ['calc', i] });
   });
   // 計算書PDF：寸法値・検算
   R.dimResults.forEach((m, i) => {

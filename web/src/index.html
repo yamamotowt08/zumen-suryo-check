@@ -42,6 +42,9 @@
         <label><input type="checkbox" id="opt-cm"> 図面の単位なし数値を cm としても照合する</label>
         <label><input type="checkbox" id="opt-hidden"> Excel の非表示シートも対象にする</label>
         <label>寸法照合から除外する値 <input type="text" id="opt-exclude" value="3.14, 3.1416, 3.14159" aria-label="除外する値（カンマ区切り）"></label>
+        <label for="opt-syn">表記ゆれ辞書（1行に「代表の表記 = 別の表記, 別の表記」。送り仮名・「工」の有無・全角半角は辞書が無くても吸収します）</label>
+        <textarea id="opt-syn" rows="8" spellcheck="false"></textarea>
+        <span><button type="button" class="btn small" id="opt-syn-reset">辞書を初期値に戻す</button></span>
       </div>
     </details>
   </div>

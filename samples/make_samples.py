@@ -270,9 +270,89 @@ def make_calc_pdf(path):
     save_pdf(doc, path)
 
 
+def make_calc_variant_xlsx(path):
+    """表記ゆれ・余計上・重複計上・総括表への未転記を含む数量計算書（ブラウザ版のサンプル用）
+
+    図面と比べたときの見どころ:
+      - 名称の表記ゆれ：土工/掘削工、埋め戻し、㎥、18-8-40(BB)、基礎コン、均しコン、型わく、基礎材
+      - 余計上：伸縮目地（図面の数量表に無い）
+      - 重複計上：基礎材 25 m2 が総括表に2回
+      - 総括表に未転記：吸出し防止材（計算書のシートで計算しているが総括表に無い）
+    """
+    make_calc_xlsx(path)
+    wb = openpyxl.load_workbook(path)
+    ws = wb['数量総括表']
+    data = [
+        ['土工', '掘削', '土砂', 'm3', '=数量計算書!D5'],
+        [None, '埋め戻し', '土砂', '㎥', '=数量計算書!D6'],
+        ['コンクリート工', '擁壁本体', '18-8-40(BB)', 'm3', '=数量計算書!D8'],
+        [None, '基礎コン', '18-8-40BB', 'm3', '=数量計算書!D9'],
+        [None, '均しコン', '18-8-40', 'm3', '=寸法表!E4'],
+        ['型わく工', '擁壁', '一般型わく', 'm2', '=数量計算書!D11'],
+        ['基礎工', '基礎材', 'RC-40', 'm2', '=数量計算書!D13'],
+        ['目地工', '伸縮目地', 't=10', 'm2', 3.5],
+        ['基礎工', '基礎材', 'RC-40', 'm2', 25],
+    ]
+    for i, r in enumerate(data):
+        for j, v in enumerate(r + [None] * (5 - len(r))):
+            ws.cell(row=4 + i, column=1 + j, value=v)
+    _border(ws, 'A3:F12')
+    ws = wb['数量計算書']
+    ws.append(['吸出し防止材', '', '0.30×25.00', '=0.3*25', 'm2'])
+    _border(ws, 'A3:F14')
+    wb.save(path)
+
+
+def make_merged_table_pdf(path):
+    """罫線の表で、工種の欄が縦に結合され、名称が2行に折り返している数量表（読み取りの検証用）"""
+    doc = pymupdf.open()
+    page = doc.new_page(width=595, height=420)
+    tx, ty, rh = 60, 80, 26
+    colw = [80, 120, 70, 35, 55]
+    heads = ['工種', '種別', '規格', '単位', '数量']
+    rows = [
+        ['', '擁壁本体', '18-8-40BB', 'm3', '34.4'],
+        ['', ['基礎コンクリート', '（擁壁部）'], '18-8-40BB', 'm3', '2.5'],
+        ['', '均しコンクリート', '18-8-40', 'm3', '1.4'],
+        ['型枠工', '擁壁', '一般型枠', 'm2', '130.0'],
+    ]
+    W = sum(colw)
+    txt(page, tx, ty - 10, '数量表（結合セル）', 11)
+    # 横線：工種の欄は 1〜3 行目の間で線を切る（縦に結合）
+    for r in range(len(rows) + 2):
+        y = ty + r * rh
+        x0 = tx + colw[0] if r in (2, 3) else tx
+        page.draw_line((x0, y), (tx + W, y), width=0.5)
+    x = tx
+    for w in colw + [0]:
+        page.draw_line((x, ty), (x, ty + (len(rows) + 1) * rh), width=0.5)
+        x += w
+    x = tx
+    for w, hd in zip(colw, heads):
+        txt(page, x, ty + 17, hd, 9, align='center', width=w)
+        x += w
+    # 結合したマスの中央（2行目の高さ）に工種
+    txt(page, tx + 4, ty + 2 * rh + 17, 'コンクリート工', 8.5)
+    for i, row in enumerate(rows, 1):
+        x = tx
+        for j, (w, v) in enumerate(zip(colw, row)):
+            if isinstance(v, list):
+                txt(page, x + 3, ty + i * rh + 11, v[0], 7.5)
+                txt(page, x + 3, ty + i * rh + 21, v[1], 7.5)
+            elif v:
+                if j == 4:
+                    txt(page, x, ty + i * rh + 17, v, 8.5, align='right', width=w - 3)
+                else:
+                    txt(page, x + 3, ty + i * rh + 17, v, 8.5)
+            x += w
+    save_pdf(doc, path)
+
+
 if __name__ == '__main__':
     make_drawing(os.path.join(HERE, 'サンプル図面_擁壁工一般図.pdf'))
     make_drawing(os.path.join(HERE, 'サンプル図面_擁壁工一般図_改訂1.pdf'), rev=1)
     make_calc_xlsx(os.path.join(HERE, 'サンプル数量計算書.xlsx'))
     make_calc_pdf(os.path.join(HERE, 'サンプル数量計算書.pdf'))
+    make_calc_variant_xlsx(os.path.join(HERE, 'サンプル数量計算書_表記ゆれ.xlsx'))
+    make_merged_table_pdf(os.path.join(HERE, '検証用_結合セルの数量表.pdf'))
     print('samples created in', HERE)

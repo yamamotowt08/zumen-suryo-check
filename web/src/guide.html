@@ -187,6 +187,7 @@ footer { font-size: 13px; color: var(--ink-2); display: grid; gap: 4px; }
         <li><a href="#editions">3つの版の使い分け</a></li>
         <li><a href="#prepare">準備するもの</a></li>
         <li><a href="#steps">使い方（3ステップ）</a></li>
+        <li><a href="#issues">指摘一覧（不整合と根拠）</a></li>
         <li><a href="#read">結果の見方</a></li>
         <li><a href="#revision">図面が改訂されたとき</a></li>
         <li><a href="#visual">見た目の比較（重ね合わせ）</a></li>
@@ -204,7 +205,8 @@ footer { font-size: 13px; color: var(--ink-2); display: grid; gap: 4px; }
         <div class="tablewrap"><table>
           <thead><tr><th>チェック</th><th>内容</th></tr></thead>
           <tbody>
-            <tr><td>① 数量表照合</td><td>図面の<b>数量表</b>の各行（掘削 125.0 m3 など）が、計算書の数量と合っているか</td></tr>
+            <tr><td>指摘一覧</td><td>見つかった不整合を、<b>根拠となる図面のページ（切り抜き画像つき）と計算書のシート・セル</b>、<b>原因の候補</b>とともに一覧にします</td></tr>
+            <tr><td>① 数量表照合</td><td>図面の<b>数量表</b>の各行（掘削 125.0 m3 など）が計算書の数量と合っているか。<b>未計上</b>（図面にあって計算書に無い）、<b>余計上</b>（計算書だけにある）、<b>重複計上</b>、<b>過大・過小</b>、総括表への転記漏れも見つけます。工種名の<b>表記ゆれ</b>（埋め戻し／埋戻し、均しコン／均しコンクリート など）は吸収して照合します</td></tr>
             <tr><td>② 寸法照合</td><td>計算書の<b>計算式に使われている寸法</b>（<code>(0.30+0.80)/2×2.50×25.00</code> の 0.30・0.80・2.50・25.00）が図面にあるか。m と mm は自動で換算します</td></tr>
             <tr><td>③ 計算式の検算</td><td>計算式を計算し直して、数量欄の値と合っているか</td></tr>
             <tr><td>④〜⑥ 改訂比較</td><td>改訂前の図面も入れると、<b>変わった数値</b>と、<b>計算書で直すべき箇所</b>（修正候補の値つき）を出します</td></tr>
@@ -220,7 +222,7 @@ footer { font-size: 13px; color: var(--ink-2); display: grid; gap: 4px; }
 
       <section class="card" id="editions">
         <h2><span class="no">2</span>3つの版の使い分け</h2>
-        <p>①〜⑥の照合は3つとも同じです。<b>⑦ 見た目の比較はブラウザ版（HTML ファイル版を含む）だけ</b>の機能です。普段は<b>ブラウザ版</b>、DocuWorks を読むときだけ <b>exe 版</b>を使うのがおすすめです。</p>
+        <p><b>指摘一覧・表記ゆれの吸収・未計上／余計上の判定・罫線からの表の読み取り・⑦ 見た目の比較は、ブラウザ版（HTML ファイル版を含む）の機能</b>です。exe 版は従来の照合（①〜⑥）のままです。普段は<b>ブラウザ版</b>、DocuWorks を読むときだけ <b>exe 版</b>を使うのがおすすめです。</p>
         <div class="tablewrap"><table>
           <thead><tr><th>版</th><th>使い方</th><th>向いている場面</th></tr></thead>
           <tbody>
@@ -239,16 +241,18 @@ footer { font-size: 13px; color: var(--ink-2); display: grid; gap: 4px; }
           <li><b>文字情報のある PDF</b>（CAD から PDF 出力したもの）。PDF を開いて寸法の数字をマウスでなぞり、<b>文字として選択できれば OK</b> です。</li>
           <li>スキャンした図面や、CAD の SHX フォントで文字が線に変換された PDF は、数値の照合ができません。CAD の出力設定で TrueType フォントにするか、OCR 済みの PDF を使ってください。</li>
           <li>スキャン画像（PDF・PNG・JPG）でも、<a href="#visual">⑦ 見た目の比較</a>はできます。</li>
-          <li>数量表は、見出し行に「<b>数量</b>」と、「単位」または「工種・種別・名称・規格」などがある表を自動で見つけます。</li>
+          <li>数量表は、見出し行に「<b>数量</b>」と、「単位」または「工種・種別・名称・規格」などがある表を自動で見つけます。数量欄が無く「延長(m)」「面積(m2)」のような単位付きの欄がある表も読みます。</li>
+          <li>表に<b>罫線</b>があれば、罫線からマス目を読み取ります。縦に結合した工種の欄や、2 行に折り返した名称も正しく読めます。</li>
         </ul>
         <h3>数量計算書</h3>
         <ul>
           <li>Excel（<code>.xlsx</code> <code>.xlsm</code> <code>.xls</code>）、PDF、CSV。</li>
           <li>見出し行に「<b>数量</b>」と「単位」「名称」などがある表の形を読み取ります。見出しが無いシートも、単位の隣の数値を数量とみなして推定します。</li>
           <li>計算式は、「計算式」列に書いた文字（<code>1.50×2.00×10.0</code>）でも、Excel の数式（<code>=B4*C4*D4</code>）でもかまいません。</li>
+          <li><b>総括表</b>（シート名に「総括」「集計」「内訳」などを含むシート、または他のシートの数量を参照しているシート）があれば、その数量を最終の計上として未計上・余計上を判定します。</li>
         </ul>
         <h3>改訂前の図面（図面が改訂されたときだけ）</h3>
-        <p>改訂前と改訂後の図面がそろっていれば、変わった数値と計算書の直すべき箇所を出せます（<a href="#revision">6. 図面が改訂されたとき</a>）。</p>
+        <p>改訂前と改訂後の図面がそろっていれば、変わった数値と計算書の直すべき箇所を出せます（<a href="#revision">7. 図面が改訂されたとき</a>）。</p>
       </section>
 
       <section class="card" id="steps">
@@ -259,13 +263,56 @@ footer { font-size: 13px; color: var(--ink-2); display: grid; gap: 4px; }
           <li><b>結果を見る・保存する</b><span>数字のタイルと表で要確認の箇所を確認し、<span class="ui">すべて（ZIP）</span>で結果をまとめて保存します。</span></li>
         </ol>
         <figure>
-          <img src="@@IMG:overview@@" alt="ツールの画面。上から、図面・改訂前の図面・数量計算書の3つの入力欄、チェック実行ボタン、結果の数字（数量表照合 要確認8行、図面に見当たらない寸法15個、計算式の検算NG 1式、改訂で計算書の要修正11箇所、数量表の変更が未反映4行）が並ぶ" width="799" height="609" loading="lazy">
+          <img src="@@IMG:overview@@" alt="ツールの画面。上から、図面・改訂前の図面・数量計算書の3つの入力欄、チェック実行ボタン、結果の数字（指摘 重要12件、未計上1項目、余計上・重複2項目、数量の過大・過小・規格違い7項目、改訂が計算書に未反映12箇所、見た目の変更7か所）が並ぶ" width="799" height="609" loading="lazy">
           <figcaption>開いたときの画面。最初はサンプル（擁壁工の改訂例）の結果が表示されています。自分のファイルを入れるとサンプルは外れます。</figcaption>
         </figure>
       </section>
 
+      <section class="card" id="issues">
+        <h2><span class="no">5</span>指摘一覧（不整合と根拠）</h2>
+        <p>チェックが終わると<b>指摘一覧</b>タブが開きます。不整合を 1 件ずつ、<b>何が・どれだけ</b>食い違っているか、<b>その根拠</b>（図面のどのページのどの行、計算書のどのシートのどのセル）、<b>原因の候補</b>とともに示します。</p>
+        <figure>
+          <img src="@@IMG:issues_cause@@" alt="指摘一覧のカード。擁壁本体が計算書で 1.5m3 多いという指摘に、図面の数量表の切り抜き、計算書の総括表 E6 から数量計算書 D8、計算式 C8 へのたどり、原因の候補として「0.35 を図面の 0.30 にすると 34.4 となり図面の数量と一致」が示されている" width="800" height="600" loading="lazy">
+          <figcaption>指摘のカード。左が図面の根拠（数量表の該当行を赤枠で切り抜き）、右が計算書の根拠（行の内容と、総括表 → 計算書 → 計算式のたどり）。下に原因の候補。</figcaption>
+        </figure>
+        <h3>指摘の種類</h3>
+        <div class="tablewrap"><table>
+          <thead><tr><th>種類</th><th>内容</th></tr></thead>
+          <tbody>
+            <tr><td><span class="chip tone-bad">過大計上／過小計上</span></td><td>同じ項目だが、計算書の数量が図面より多い／少ない。差と割合（%）を表示</td></tr>
+            <tr><td><span class="chip tone-miss">未計上</span></td><td>図面の数量表にあるが、計算書に対応する行が無い</td></tr>
+            <tr><td><span class="chip tone-miss">余計上</span></td><td>計算書の総括表にあるが、図面の数量表に無い（総括表が無い計算書では「余計上の可能性」）</td></tr>
+            <tr><td><span class="chip tone-bad">重複計上</span></td><td>計算書に同じ項目・同じ数量の行が 2 つある</td></tr>
+            <tr><td><span class="chip tone-bad">規格違い</span></td><td>名称は同じだが、コンクリートの配合・砕石・管径・鉄筋径・厚さ・寸法が違う</td></tr>
+            <tr><td><span class="chip tone-bad">転記ミス</span></td><td>総括表の手入力の数量と、計算書のシートの計算結果が違う</td></tr>
+            <tr><td><span class="chip tone-warn">総括表に未転記</span></td><td>計算書のシートで計算しているのに、総括表に載っていない</td></tr>
+            <tr><td><span class="chip tone-bad">検算NG</span></td><td>計算式の値と数量欄が合わない</td></tr>
+            <tr><td><span class="chip tone-rev">改訂未反映</span></td><td>図面の改訂で変わった寸法が、計算書で旧い値のまま（修正候補の値つき）</td></tr>
+            <tr><td><span class="chip tone-warn">名称要確認</span></td><td>単位と数量は同じだが名称が違う</td></tr>
+            <tr><td><span class="chip tone-warn">寸法が図面に無い</span></td><td>計算式の寸法が図面に見当たらない（図面の近い値を表示）</td></tr>
+          </tbody>
+        </table></div>
+        <h3>原因の候補</h3>
+        <p>数量が食い違っているときは、計算書の計算式までたどって原因の候補を探します。</p>
+        <ul>
+          <li><b>寸法を図面の値にすると一致するか</b>：計算式の中で図面に見当たらない寸法を、図面の近い値に置き換えて計算し直します。一致すれば「0.35 を図面の 0.30 にすると 34.4 となり、図面の数量と一致します」と示します。</li>
+          <li><b>検算</b>：計算式の値と数量欄が違えば「計算式どおりなら図面の数量と一致します」と示します（入力・転記ミス）。</li>
+          <li><b>改訂</b>：改訂前の図面を入れていれば「改訂で数量表が 125.0 → 156.8 に変わったが、計算書は改訂前の数量のまま」と示します。</li>
+          <li><b>未計上・余計上</b>：単位違い・規格違いの似た名称の行があれば、その行を根拠として並べます。</li>
+        </ul>
+        <figure>
+          <img src="@@IMG:issues_extra@@" alt="余計上と重複計上の指摘。伸縮目地は総括表 E11 に手入力で 3.5m2 あるが図面に無い。基礎材 25m2 は総括表 E12 と E10 に二重に載っている" width="800" height="600" loading="lazy">
+          <figcaption>余計上（図面に無い伸縮目地）と重複計上（基礎材が総括表に 2 回）。</figcaption>
+        </figure>
+        <ul>
+          <li>上の<span class="ui">重要</span><span class="ui">要確認</span>などのボタンと「すべての種類」で絞り込めます。数字のタイルを押しても、その種類の指摘に絞り込まれます。</li>
+          <li><span class="ui">図面ビューで見る</span>で、図面のその位置を拡大表示します。</li>
+          <li>保存した <code>照合結果.xlsx</code> の<b>「指摘一覧」シート</b>にも、同じ内容が図面の切り抜き画像つきで入ります。照査記録としてそのまま使えます。</li>
+        </ul>
+      </section>
+
       <section class="card" id="read">
-        <h2><span class="no">5</span>結果の見方</h2>
+        <h2><span class="no">6</span>結果の見方</h2>
         <h3>数字のタイル</h3>
         <p>チェックごとの「要確認の数」です。タイルを押すと、その結果の表に移動します。ゼロなら緑、残っていれば赤や紫になります。</p>
 
@@ -295,17 +342,21 @@ footer { font-size: 13px; color: var(--ink-2); display: grid; gap: 4px; }
 
         <h3>① 数量表照合</h3>
         <figure>
-          <img src="@@IMG:qty@@" alt="数量表照合の表。掘削・埋戻しは一致、擁壁本体は図面 34.4 に対し計算書 35.9 で数量不一致、水抜きパイプは計算書に該当なし" width="799" height="609" loading="lazy">
-          <figcaption>図面の数量表の1行ごとに、対応する計算書の行と数量を並べます。</figcaption>
+          <img src="@@IMG:qty@@" alt="数量表照合の表。型枠は計算書が少ない、基礎砕石は表記ゆれ（基礎材）を吸収して一致、水抜きパイプは未計上、伸縮目地は余計上、基礎材の2行目は重複計上の可能性、吸出し防止材は総括表に未転記" width="799" height="609" loading="lazy">
+          <figcaption>図面の数量表の 1 行ごとに、対応する計算書の行と数量を並べます。計算書だけにある行（余計上・重複・未転記）は表の下にまとめています。</figcaption>
         </figure>
         <div class="tablewrap"><table>
           <thead><tr><th>判定</th><th>意味・確認すること</th></tr></thead>
           <tbody>
-            <tr><td><span class="chip tone-ok">一致</span></td><td>名称・単位・数量とも合っている</td></tr>
+            <tr><td><span class="chip tone-ok">一致</span></td><td>名称・単位・数量とも合っている（表記ゆれは吸収。「照合の根拠」の欄にどの表記ゆれを吸収したかを表示）</td></tr>
             <tr><td><span class="chip tone-okish">一致(端数処理)</span></td><td>表示の桁数をそろえると一致（図面 2.5、計算書 2.48 など）</td></tr>
-            <tr><td><span class="chip tone-bad">数量不一致</span></td><td>同じ項目が見つかったが数量が違う。「差」の列を確認</td></tr>
-            <tr><td><span class="chip tone-warn">数量のみ一致(名称要確認)</span></td><td>名称は似ていないが数量と単位が同じ行がある。名称の書き方の違いか確認</td></tr>
-            <tr><td><span class="chip tone-miss">計算書に該当なし</span></td><td>対応する行が計算書に無い。<b>計上漏れ</b>の可能性</td></tr>
+            <tr><td><span class="chip tone-okish">一致(合算)</span></td><td>図面の複数の行（区間ごと・図面ごと）の合計が計算書の 1 行と一致、またはその逆</td></tr>
+            <tr><td><span class="chip tone-bad">数量不一致(計算書が多い／少ない)</span></td><td>同じ項目だが数量が違う。「差」の列に計算書−図面と割合</td></tr>
+            <tr><td><span class="chip tone-bad">規格違い</span></td><td>名称は同じだが規格（配合・砕石・管径など）が違う</td></tr>
+            <tr><td><span class="chip tone-warn">名称要確認(数量のみ一致)</span></td><td>名称は似ていないが数量と単位が同じ行がある</td></tr>
+            <tr><td><span class="chip tone-miss">未計上(計算書に無い)</span></td><td>対応する行が計算書に無い</td></tr>
+            <tr><td><span class="chip tone-miss">余計上(図面に無い)</span></td><td>計算書の総括表だけにある行（表の下にまとめて表示）</td></tr>
+            <tr><td><span class="chip tone-bad">重複計上の可能性</span></td><td>計算書に同じ項目・数量が 2 回</td></tr>
           </tbody>
         </table></div>
 
@@ -326,7 +377,7 @@ footer { font-size: 13px; color: var(--ink-2); display: grid; gap: 4px; }
       </section>
 
       <section class="card" id="revision">
-        <h2><span class="no">6</span>図面が改訂されたとき</h2>
+        <h2><span class="no">7</span>図面が改訂されたとき</h2>
         <p>「図面」欄に<b>改訂後の図面</b>、「改訂前の図面」欄に<b>改訂前の図面</b>、「数量計算書」欄に<b>直す前の計算書</b>を入れてチェックします。④〜⑥のタブが増えます。</p>
         <div class="example" aria-label="例">
           <span>図面の高さ寸法</span><span class="arrow">2,500 → 2,800</span><span>（改訂で変更）</span>
@@ -352,7 +403,7 @@ footer { font-size: 13px; color: var(--ink-2); display: grid; gap: 4px; }
       </section>
 
       <section class="card" id="visual">
-        <h2><span class="no">7</span>見た目の比較（重ね合わせ）</h2>
+        <h2><span class="no">8</span>見た目の比較（重ね合わせ）</h2>
         <p>「改訂前の図面」を入れると、新旧の図面を画像として重ねた結果が<b>⑦ 見た目の比較</b>タブに出ます。数値の比較では拾えない、線の形・注記・記号の変更も見つかります。</p>
         <div class="tablewrap"><table>
           <thead><tr><th>色</th><th>意味</th></tr></thead>
@@ -402,7 +453,7 @@ footer { font-size: 13px; color: var(--ink-2); display: grid; gap: 4px; }
       </section>
 
       <section class="card" id="save">
-        <h2><span class="no">8</span>結果を保存する</h2>
+        <h2><span class="no">9</span>結果を保存する</h2>
         <p>結果の上にある<span class="ui">すべて（ZIP）</span>で、次のファイルをまとめて保存できます。1つずつ保存することもできます。</p>
         <div class="tablewrap"><table>
           <thead><tr><th>ファイル</th><th>内容</th></tr></thead>
@@ -422,7 +473,7 @@ footer { font-size: 13px; color: var(--ink-2); display: grid; gap: 4px; }
       </section>
 
       <section class="card" id="options">
-        <h2><span class="no">9</span>詳細設定</h2>
+        <h2><span class="no">10</span>詳細設定</h2>
         <p><span class="ui">チェック実行</span>の右にある「詳細設定」で変えられます。ふつうは変えなくてかまいません。</p>
         <div class="tablewrap"><table>
           <thead><tr><th>設定</th><th>内容</th></tr></thead>
@@ -431,14 +482,17 @@ footer { font-size: 13px; color: var(--ink-2); display: grid; gap: 4px; }
             <tr><td>cm としても照合する</td><td>舗装厚の「5」などを cm と読み、計算書の 0.05 と照合します。誤一致が増えるので必要なときだけ</td></tr>
             <tr><td>非表示シートも対象にする</td><td>Excel の非表示シート（単価表など）は普段は読みません。必要ならオンに</td></tr>
             <tr><td>除外する値</td><td>寸法照合から外す値。円周率（3.14 など）が初期値です。単位体積重量など、図面に書かれない定数を追加できます</td></tr>
+            <tr><td>表記ゆれ辞書</td><td>1 行に「代表の表記 = 別の表記, 別の表記」。初期値に「均しコンクリート = 均しコン, 捨コン …」「基礎砕石 = 基礎材 …」など土木でよく使う言い換えが入っています。社内の呼び方を追加できます（このパソコンのブラウザに保存）。<b>送り仮名</b>（埋め戻し／埋戻し）、<b>末尾の「工」</b>（型枠工／型枠）、<b>全角・半角</b>、<b>単位</b>（㎥・立米・m3）は辞書が無くても吸収します</td></tr>
           </tbody>
         </table></div>
       </section>
 
       <section class="card" id="logic">
-        <h2><span class="no">10</span>判定のしくみ</h2>
+        <h2><span class="no">11</span>判定のしくみ</h2>
         <ul>
-          <li><b>名称の照合</b>：工種・種別・規格をつなげた名称の似かたで対応付けます。空欄のセルは上の行の値を引き継ぎます（工種を1回だけ書く表に対応）。</li>
+          <li><b>名称の照合</b>：工種・種別・細別・規格の<b>欄ごと</b>に比べます（種別・名称を最も重く）。各欄は「全角半角・記号 → 表記ゆれ辞書 → 送り仮名 → 末尾の「工」」の順にそろえてから比べます。空欄のセルは上の行の値を引き継ぎます（工種を 1 回だけ書く表に対応）。</li>
+          <li><b>規格</b>：コンクリートの配合（18-8-40BB と 18-8-40(BB) は同じ）、砕石（RC-40）、管径（φ75）、鉄筋径（D13）、厚さ（t=200）、寸法（300×300）を名称とは別に取り出し、違えば「規格違い」にします。「コンクリート」のような共通の材料名だけが同じ場合（基礎コンクリートと均しコンクリート）は、同じ項目とはみなしません。</li>
+          <li><b>対応付けの順番</b>：①名称・数量とも合う → ②合算で合う → ③名称は合うが数量が違う → ④規格だけ違う → ⑤数量だけ同じ → ⑥未計上、の順に決めます。計算書は総括表の行を優先し、総括表 ⇔ 計算書のシートの行は数式の参照でつながった 1 つの計上として扱います。</li>
           <li><b>寸法の換算</b>：図面の単位なしの数値は mm または m、計算書の値は m として比べます。<code>L=25.00m</code> のように単位が付いていればその単位で読みます。</li>
           <li><b>寸法として扱わない数値</b>：<code>m3</code> の 3、鉄筋の <code>D13</code>、規格の <code>18-8-40</code>、測点 <code>No.12+5.0</code>、日付、縮尺 <code>S=1:50</code>、勾配 <code>1:0.5</code> の 1、図面の数量表の中の数値。</li>
           <li><b>計算式の読み取り</b>：<code>×</code> <code>÷</code> <code>x</code> も演算子として読みます。<code>(a+b)/2</code> の 2 は寸法ではないので除きます。</li>
@@ -446,7 +500,7 @@ footer { font-size: 13px; color: var(--ink-2); display: grid; gap: 4px; }
       </section>
 
       <section class="card" id="faq">
-        <h2><span class="no">11</span>うまくいかないとき</h2>
+        <h2><span class="no">12</span>うまくいかないとき</h2>
         <details><summary>「文字情報がありません」と出る</summary><div>
           <p>その PDF ページに文字のデータがありません。スキャン画像の PDF か、CAD の SHX フォントで文字が線になっています。CAD の PDF 出力で TrueType フォントを使うか、Acrobat などで OCR をかけてから読み込んでください。</p></div></details>
         <details><summary>「数量表が見つかりませんでした」と出る</summary><div>
