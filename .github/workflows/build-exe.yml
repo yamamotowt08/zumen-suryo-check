@@ -33,27 +33,34 @@ jobs:
       - name: Install
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt pyinstaller
+          python -m pip install pyinstaller
 
+      # 照合の処理（Python 版・コマンドライン用）のテスト。exe はブラウザ版の画面を使うので 64bit だけで行う
       - name: Test
+        if: matrix.arch == 'x64'
         run: |
+          python -m pip install -r requirements.txt
           python tests/test_samples.py
           python tests/test_visual.py
 
-      - name: GUI smoke test
-        run: python tests/gui_smoke.py
-
-      - name: Build exe
-        run: pyinstaller --noconfirm --clean --onefile --windowed --name ZumenSuryoCheck --collect-all tkinterdnd2 --hidden-import core.visual app.py
-
-      - name: Exe smoke test（起動して落ちないこと）
+      - name: App smoke test
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath dist\ZumenSuryoCheck.exe -PassThru
-          Start-Sleep -Seconds 25
-          if ($p.HasExited) { Write-Error "exe exited early (code $($p.ExitCode))"; exit 1 }
-          Stop-Process -Id $p.Id -Force
-          Write-Host "exe is running OK"
+          python app.py --smoke smoke.txt; $code = $LASTEXITCODE
+          Get-Content smoke.txt -Encoding utf8
+          exit $code
+
+      # exe はブラウザ版の画面（docs/index.html）を同梱し、DocuWorks の読み込みだけを受け持つ
+      - name: Build exe
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name ZumenSuryoCheck --add-data "docs/index.html:docs" app.py
+
+      - name: Exe smoke test
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath dist\ZumenSuryoCheck.exe -ArgumentList '--smoke','smoke_exe.txt' -PassThru -Wait
+          Get-Content smoke_exe.txt -Encoding utf8
+          if ($p.ExitCode -ne 0) { Write-Error "exe smoke test failed (code $($p.ExitCode))"; exit 1 }
+          Write-Host ("exe size: {0:N1} MB" -f ((Get-Item dist\ZumenSuryoCheck.exe).Length / 1MB))
 
       - name: Collect
         shell: pwsh

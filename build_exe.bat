@@ -32,11 +32,11 @@ call "%VENV%\Scripts\activate.bat"
 
 echo [2/3] 必要なライブラリをインストールしています（初回は数分かかります）...
 python -m pip install --upgrade pip >nul
-python -m pip install -r requirements.txt pyinstaller
+python -m pip install pyinstaller
 if errorlevel 1 goto :fail
 
 echo [3/3] exe を作成しています...
-pyinstaller --noconfirm --clean --onefile --windowed --name ZumenSuryoCheck --collect-all tkinterdnd2 --hidden-import core.visual app.py
+pyinstaller --noconfirm --clean --onefile --windowed --name ZumenSuryoCheck --add-data "docs/index.html:docs" app.py
 if errorlevel 1 goto :fail
 
 echo.

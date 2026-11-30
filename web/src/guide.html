@@ -222,7 +222,7 @@ footer { font-size: 13px; color: var(--ink-2); display: grid; gap: 4px; }
 
       <section class="card" id="editions">
         <h2><span class="no">2</span>3つの版の使い分け</h2>
-        <p>どの版も<b>同じ照合</b>（指摘一覧・表記ゆれの吸収・未計上／余計上の判定・罫線からの表の読み取り・① 〜 ⑦）を行います。exe 版では、結果を画面の「指摘一覧」タブと結果フォルダ（Excel・PDF）で確認します。図面の上で結果を見る図面ビューと、⑦ 見た目の比較の部分合わせ（範囲を選んで吸着）はブラウザ版だけの機能です。普段は<b>ブラウザ版</b>、DocuWorks を読むときは <b>exe 版</b>を使ってください。</p>
+        <p>どの版も<b>同じ画面・同じ照合</b>です。exe 版はブラウザ版と同じ画面を Edge（または Chrome）のウィンドウで開き、そのうえで <b>DocuWorks 文書も読めます</b>。普段は<b>ブラウザ版</b>、DocuWorks を読むときは <b>exe 版</b>を使ってください。</p>
         <div class="tablewrap"><table>
           <thead><tr><th>版</th><th>使い方</th><th>向いている場面</th></tr></thead>
           <tbody>
@@ -519,6 +519,8 @@ footer { font-size: 13px; color: var(--ink-2); display: grid; gap: 4px; }
           <p>社内のネットワークで github.io が制限されていることがあります。<a href="https://github.com/yamamotowt08/zumen-suryo-check/releases/latest">ダウンロードページ</a>の <code>ZumenSuryoCheck.html</code> を保存し、ダブルクリックで開いてください。インターネットにつながっていなくても動きます。</p></div></details>
         <details><summary>exe 版で「Windows によって PC が保護されました」と出る</summary><div>
           <p>署名の無い exe のため表示されます。<span class="ui">詳細情報</span>→<span class="ui">実行</span>を押すと起動します。</p></div></details>
+        <details><summary>exe 版で画面が開かない</summary><div>
+          <p>exe 版は Edge（無ければ Chrome・ふだん使うブラウザ）のウィンドウで画面を開きます。しばらくしても開かないときは、表示されるメッセージのアドレス（<code>http://127.0.0.1:47815/</code> など）をブラウザで開いてください。画面を閉じると exe も自動で終わります。</p></div></details>
         <details><summary>exe 版で「xdwapi.dll を読み込めません」と出る</summary><div>
           <p>DocuWorks が入っていないか、DocuWorks とツールの 32bit／64bit が合っていません。<code>ZumenSuryoCheck_32bit.exe</code> を試してください。</p></div></details>
       </section>

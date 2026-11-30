@@ -305,9 +305,9 @@ textarea#opt-syn { width: min(40em, 100%); font: 12px/1.5 var(--font-data); bord
       <h1>図面・数量計算書 整合チェック</h1>
     </div>
     <dl class="tb-meta">
-      <div><dt>版</dt><dd>ブラウザ版 v1.5.0</dd></div>
+      <div><dt>版</dt><dd id="edition">ブラウザ版 v1.6.0</dd></div>
       <div><dt>処理</dt><dd>このPCの中だけ</dd></div>
-      <div><dt>対応</dt><dd>PDF・Excel・CSV</dd></div>
+      <div><dt>対応</dt><dd id="formats">PDF・Excel・CSV</dd></div>
       <div><dt>説明</dt><dd><a href="https://yamamotowt08.github.io/zumen-suryo-check/guide.html" target="_blank" rel="noopener">使い方を見る</a></dd></div>
     </dl>
   </header>
@@ -346,7 +346,7 @@ textarea#opt-syn { width: min(40em, 100%); font: 12px/1.5 var(--font-data); bord
   </section>
 
   <footer>
-    <span>照合結果は確認作業の補助です。最終判断は必ず図面・計算書を見て行ってください。DocuWorks 文書は exe 版で読めます。</span>
+    <span>照合結果は確認作業の補助です。最終判断は必ず図面・計算書を見て行ってください。<span id="foot-dw">DocuWorks 文書は exe 版で読めます。</span></span>
     <span><a href="https://github.com/yamamotowt08/zumen-suryo-check" target="_blank" rel="noopener">github.com/yamamotowt08/zumen-suryo-check</a>（MIT License）</span>
   </footer>
 </div>
@@ -1244,14 +1244,28 @@ const SUPPORTED_EXT = [...PDF_EXT, ...EXCEL_EXT, ...CSV_EXT, ...TEXT_EXT, ...XDW
 const extOf = name => { const i = name.lastIndexOf('.'); return i >= 0 ? name.slice(i).toLowerCase() : ''; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+// exe 版から開いたとき：exe（このパソコンの中のサーバー）が DocuWorks の読み込みを受け持つ
+const HOST = window.ZC_HOST || null;     // { token, version }（exe が index.html に埋め込む）
+const hostFetch = (path, opt = {}) => fetch(path, Object.assign({}, opt, { headers: Object.assign({ 'X-ZC-Token': HOST.token }, opt.headers || {}) }));
+
+async function readXdwViaHost(file, id) {
+  const r = await hostFetch('/api/xdw', { method: 'POST', body: file, headers: { 'X-File-Name': encodeURIComponent(file.name) } });
+  const text = await r.text();
+  if (!r.ok) throw new Error(text || 'DocuWorks 文書を読めませんでした');
+  const doc = readTextFile(new TextEncoder().encode(text), id, file.name);
+  doc.warnings.push('DocuWorks 文書は文字の位置が取れないため、照合はできますが枠付けは行いません（位置はページ・行で表示）');
+  return doc;
+}
+
 async function readAny(file, id) {
   const ext = extOf(file.name);
-  if (XDW_EXT.includes(ext)) {
+  if (XDW_EXT.includes(ext) && !HOST) {
     throw new Error('ブラウザ版は DocuWorks 文書を読めません。exe 版を使うか、DocuWorks で文字情報付きの PDF に変換してから読み込んでください');
   }
   const bytes = new Uint8Array(await file.arrayBuffer());
   let doc;
-  if (PDF_EXT.includes(ext)) doc = await readPdf(bytes, id, file.name);
+  if (XDW_EXT.includes(ext)) doc = await readXdwViaHost(file, id);
+  else if (PDF_EXT.includes(ext)) doc = await readPdf(bytes, id, file.name);
   else if (EXCEL_EXT.includes(ext)) doc = readExcel(bytes, id, file.name);
   else if (CSV_EXT.includes(ext)) doc = readCsv(bytes, id, file.name);
   else if (TEXT_EXT.includes(ext)) doc = readTextFile(bytes, id, file.name);
@@ -3513,7 +3527,7 @@ async function evidenceCrop(ev, maxW = 520) {
 
 // ---- runner.js
 // ============================================================ runner：照合の全体の流れ・判定の色・マーク
-const VERSION = '1.5.0';
+const VERSION = '1.6.0';
 
 // 判定の色分け（Excel 塗り, 文字色, PDF 枠色, 重要度）
 const TONES = {
@@ -3994,9 +4008,9 @@ const isIssue = st => ['bad', 'miss', 'warn', 'rev'].includes(toneOf(st));
 const stem = n => n.replace(/\.[^.]+$/, '');
 
 const TRAYS = [
-  { key: 'drawings', title: '図面', sub: '改訂があるときは新しい図面', hint: 'CAD から出力した PDF。スキャン画像（PNG・JPG）は見た目の比較のみ', accept: '.pdf,.png,.jpg,.jpeg,.txt,.xdw,.xbd' },
+  { key: 'drawings', title: '図面', sub: '改訂があるときは新しい図面', hint: 'CAD から出力した PDF' + (HOST ? '・DocuWorks' : '') + '。スキャン画像（PNG・JPG）は見た目の比較のみ', accept: '.pdf,.png,.jpg,.jpeg,.txt,.xdw,.xbd' },
   { key: 'olds', title: '改訂前の図面', optional: true, hint: '入れると新旧の図面を重ねて違いを色で表示し、計算書で直すべき箇所も出します', accept: '.pdf,.png,.jpg,.jpeg,.txt,.xdw,.xbd' },
-  { key: 'calcs', title: '数量計算書', hint: 'Excel（.xlsx .xls）・PDF・CSV', accept: '.xlsx,.xlsm,.xls,.csv,.pdf,.txt,.xdw,.xbd' },
+  { key: 'calcs', title: '数量計算書', hint: 'Excel（.xlsx .xls）・PDF・CSV' + (HOST ? '・DocuWorks' : ''), accept: '.xlsx,.xlsm,.xls,.csv,.pdf,.txt,.xdw,.xbd' },
 ];
 
 const state = {
@@ -4037,7 +4051,7 @@ function addFiles(key, fileList) {
   }
   for (const f of fileList) {
     const ext = extOf(f.name);
-    if (XDW_EXT.includes(ext)) { setStatus(`「${f.name}」：ブラウザ版は DocuWorks を読めません。文字情報付きの PDF にするか、exe 版を使ってください。`, true); continue; }
+    if (XDW_EXT.includes(ext) && !HOST) { setStatus(`「${f.name}」：ブラウザ版は DocuWorks を読めません。文字情報付きの PDF にするか、exe 版を使ってください。`, true); continue; }
     if (!SUPPORTED_EXT.includes(ext)) { setStatus(`「${f.name}」は対応していない形式です。`, true); continue; }
     if (!state.files[key].some(g => g.name === f.name && g.size === f.size)) state.files[key].push(f);
   }
@@ -4684,6 +4698,17 @@ async function loadSample() {
 }
 
 // ---------------------------------------------------------------- 起動
+// exe 版：版の表示と、ウィンドウを閉じたら exe も終わるための合図
+function startHost() {
+  $('#edition').textContent = `exe 版 v${VERSION}`;
+  $('#formats').textContent = 'PDF・Excel・CSV・DocuWorks';
+  $('#foot-dw').textContent = 'DocuWorks 文書も読めます（文字の位置が取れないため、枠付けは行いません）。';
+  const ping = () => hostFetch('/api/ping', { cache: 'no-store' }).catch(() => {});
+  ping();
+  setInterval(ping, 5000);
+  window.addEventListener('pagehide', () => { try { navigator.sendBeacon('/api/bye?t=' + encodeURIComponent(HOST.token)); } catch (e) { /* 何もしない */ } });
+}
+
 function boot() {
   let syn = null;
   try { syn = localStorage.getItem('zc-synonyms'); } catch (e) { /* 使えなければ初期値 */ }
@@ -4691,6 +4716,7 @@ function boot() {
   $('#opt-syn-reset').addEventListener('click', () => { $('#opt-syn').value = DEFAULT_SYNONYMS; });
   $('#run').addEventListener('click', run);
   $('#sample').addEventListener('click', loadSample);
+  if (HOST) startHost();
   setupTip();
   renderTrays();
   // ページ全体へのドロップでファイルを開いてしまわないように

@@ -299,7 +299,7 @@ def write_excel_report(path, R, crops=None, log=print):
               rows, [60, 44, 6, 8, 10, 10, 9, 9])
         ws.cell(row=len(rows) + 3, column=1,
                 value='※位置は新図面の左上からの距離です。種類：削除＝改訂前だけにある線、追加＝新図面だけにある線、変更＝両方。'
-                      '色分けした図は「見た目の比較.pdf」を見てください')
+                      '色分けした図は「新旧比較_見た目.pdf」を見てください')
 
     # ---- 計算書の側（余計上など）
     ws = wb.create_sheet('計算書の側（余計上など）')

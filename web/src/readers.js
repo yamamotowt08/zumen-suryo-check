@@ -5,14 +5,28 @@ const SUPPORTED_EXT = [...PDF_EXT, ...EXCEL_EXT, ...CSV_EXT, ...TEXT_EXT, ...XDW
 const extOf = name => { const i = name.lastIndexOf('.'); return i >= 0 ? name.slice(i).toLowerCase() : ''; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+// exe 版から開いたとき：exe（このパソコンの中のサーバー）が DocuWorks の読み込みを受け持つ
+const HOST = window.ZC_HOST || null;     // { token, version }（exe が index.html に埋め込む）
+const hostFetch = (path, opt = {}) => fetch(path, Object.assign({}, opt, { headers: Object.assign({ 'X-ZC-Token': HOST.token }, opt.headers || {}) }));
+
+async function readXdwViaHost(file, id) {
+  const r = await hostFetch('/api/xdw', { method: 'POST', body: file, headers: { 'X-File-Name': encodeURIComponent(file.name) } });
+  const text = await r.text();
+  if (!r.ok) throw new Error(text || 'DocuWorks 文書を読めませんでした');
+  const doc = readTextFile(new TextEncoder().encode(text), id, file.name);
+  doc.warnings.push('DocuWorks 文書は文字の位置が取れないため、照合はできますが枠付けは行いません（位置はページ・行で表示）');
+  return doc;
+}
+
 async function readAny(file, id) {
   const ext = extOf(file.name);
-  if (XDW_EXT.includes(ext)) {
+  if (XDW_EXT.includes(ext) && !HOST) {
     throw new Error('ブラウザ版は DocuWorks 文書を読めません。exe 版を使うか、DocuWorks で文字情報付きの PDF に変換してから読み込んでください');
   }
   const bytes = new Uint8Array(await file.arrayBuffer());
   let doc;
-  if (PDF_EXT.includes(ext)) doc = await readPdf(bytes, id, file.name);
+  if (XDW_EXT.includes(ext)) doc = await readXdwViaHost(file, id);
+  else if (PDF_EXT.includes(ext)) doc = await readPdf(bytes, id, file.name);
   else if (EXCEL_EXT.includes(ext)) doc = readExcel(bytes, id, file.name);
   else if (CSV_EXT.includes(ext)) doc = readCsv(bytes, id, file.name);
   else if (TEXT_EXT.includes(ext)) doc = readTextFile(bytes, id, file.name);

@@ -8,8 +8,8 @@ from . import matcher, report, revision
 from .extract import analyze_calc, analyze_drawing
 from .issues import CropMaker, build_issues
 from .readers import read_any
+from .version import VERSION  # noqa: F401（外から runner.VERSION で参照する）
 
-VERSION = '1.5.0'
 
 
 class Result:
@@ -205,7 +205,7 @@ def _visual(res, log):
                 log('  変更箇所 %d か所／線の一致 %d%%' % (len(p.clusters), round(p.ratio * 100)))
             elif p.error:
                 log('  ※ ' + p.error)
-        dst = visual.visual_pdf([p for p in pairs if p.done], os.path.join(res.out_dir, '見た目の比較.pdf'), log=log)
+        dst = visual.visual_pdf([p for p in pairs if p.done], os.path.join(res.out_dir, '新旧比較_見た目.pdf'), log=log)
         if dst:
             res.outputs.append(dst)
             log('見た目の比較を出力: %s' % os.path.basename(dst))

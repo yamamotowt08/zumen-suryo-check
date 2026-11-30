@@ -16,9 +16,9 @@ const isIssue = st => ['bad', 'miss', 'warn', 'rev'].includes(toneOf(st));
 const stem = n => n.replace(/\.[^.]+$/, '');
 
 const TRAYS = [
-  { key: 'drawings', title: '図面', sub: '改訂があるときは新しい図面', hint: 'CAD から出力した PDF。スキャン画像（PNG・JPG）は見た目の比較のみ', accept: '.pdf,.png,.jpg,.jpeg,.txt,.xdw,.xbd' },
+  { key: 'drawings', title: '図面', sub: '改訂があるときは新しい図面', hint: 'CAD から出力した PDF' + (HOST ? '・DocuWorks' : '') + '。スキャン画像（PNG・JPG）は見た目の比較のみ', accept: '.pdf,.png,.jpg,.jpeg,.txt,.xdw,.xbd' },
   { key: 'olds', title: '改訂前の図面', optional: true, hint: '入れると新旧の図面を重ねて違いを色で表示し、計算書で直すべき箇所も出します', accept: '.pdf,.png,.jpg,.jpeg,.txt,.xdw,.xbd' },
-  { key: 'calcs', title: '数量計算書', hint: 'Excel（.xlsx .xls）・PDF・CSV', accept: '.xlsx,.xlsm,.xls,.csv,.pdf,.txt,.xdw,.xbd' },
+  { key: 'calcs', title: '数量計算書', hint: 'Excel（.xlsx .xls）・PDF・CSV' + (HOST ? '・DocuWorks' : ''), accept: '.xlsx,.xlsm,.xls,.csv,.pdf,.txt,.xdw,.xbd' },
 ];
 
 const state = {
@@ -59,7 +59,7 @@ function addFiles(key, fileList) {
   }
   for (const f of fileList) {
     const ext = extOf(f.name);
-    if (XDW_EXT.includes(ext)) { setStatus(`「${f.name}」：ブラウザ版は DocuWorks を読めません。文字情報付きの PDF にするか、exe 版を使ってください。`, true); continue; }
+    if (XDW_EXT.includes(ext) && !HOST) { setStatus(`「${f.name}」：ブラウザ版は DocuWorks を読めません。文字情報付きの PDF にするか、exe 版を使ってください。`, true); continue; }
     if (!SUPPORTED_EXT.includes(ext)) { setStatus(`「${f.name}」は対応していない形式です。`, true); continue; }
     if (!state.files[key].some(g => g.name === f.name && g.size === f.size)) state.files[key].push(f);
   }
@@ -706,6 +706,17 @@ async function loadSample() {
 }
 
 // ---------------------------------------------------------------- 起動
+// exe 版：版の表示と、ウィンドウを閉じたら exe も終わるための合図
+function startHost() {
+  $('#edition').textContent = `exe 版 v${VERSION}`;
+  $('#formats').textContent = 'PDF・Excel・CSV・DocuWorks';
+  $('#foot-dw').textContent = 'DocuWorks 文書も読めます（文字の位置が取れないため、枠付けは行いません）。';
+  const ping = () => hostFetch('/api/ping', { cache: 'no-store' }).catch(() => {});
+  ping();
+  setInterval(ping, 5000);
+  window.addEventListener('pagehide', () => { try { navigator.sendBeacon('/api/bye?t=' + encodeURIComponent(HOST.token)); } catch (e) { /* 何もしない */ } });
+}
+
 function boot() {
   let syn = null;
   try { syn = localStorage.getItem('zc-synonyms'); } catch (e) { /* 使えなければ初期値 */ }
@@ -713,6 +724,7 @@ function boot() {
   $('#opt-syn-reset').addEventListener('click', () => { $('#opt-syn').value = DEFAULT_SYNONYMS; });
   $('#run').addEventListener('click', run);
   $('#sample').addEventListener('click', loadSample);
+  if (HOST) startHost();
   setupTip();
   renderTrays();
   // ページ全体へのドロップでファイルを開いてしまわないように
